@@ -494,6 +494,16 @@
   .sprach-antwort .ki-quelle:empty { display: none; }
   .sprach-antwort { white-space: pre-line; padding: 12px; border-radius: var(--r-feld); background: var(--kachel); color: var(--stark); line-height: 1.5; }
   .sprache .vorschlaege { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sprach-rechts { display: flex; align-items: center; gap: 8px; }
+  .stopp { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rand); background: var(--kachel); color: var(--stark); font: inherit; font-size: 0.875rem; font-weight: 500; cursor: pointer;
+    opacity: 0; scale: .8; visibility: hidden; pointer-events: none; transition: opacity .16s var(--weich, ease), scale .2s var(--feder), visibility 0s .2s; }
+  .stopp.an { opacity: 1; scale: 1; visibility: visible; pointer-events: auto; transition: opacity .16s, scale .2s var(--feder), visibility 0s; }
+  .stopp:active { scale: .96; }
+  .stopp i { width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+  .ki-aktion { display: grid; gap: 4px; margin-top: 12px; padding: 12px; border-radius: var(--r-feld); background: var(--hoch); border: 1px solid var(--rand); white-space: normal; }
+  .ki-aktion .aktion { display: flex; gap: 8px; margin-top: 8px; }
+  .ki-aktion .knopf { min-width: 72px; border-radius: 999px; }
+  @media (pointer: coarse) { .stopp { min-height: 44px; } .ki-aktion .knopf { min-height: 44px; flex: 1; } }
   @media (max-width: 599px) {
     .sprache { left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; }
     .mikro-knopf { width: 44px; height: 44px; }
@@ -783,7 +793,7 @@
   let nachziehen = [], richtung = '';
   const nachziehe = (sel, attr, alt) => nachziehen.push({ sel, attr, alt });
   // Aussehen: lokal sofort, online zusätzlich in den Script Properties (gleich auf Handy und PC)
-  const DESIGN_STANDARD = { theme: '', kontrast: 'normal', schrift: 'normal', undo: 5, farben: {}, stil: 'ruhig', gruss: '' };
+  const DESIGN_STANDARD = { theme: '', kontrast: 'normal', schrift: 'normal', undo: 5, farben: {}, stil: 'ruhig', gruss: '', stimme: '', tempo: 1.15 };
   // Bewegungsstile: Kurve und Dauer für Öffnen und Markierungen, dazu passendes CSS unter html[data-stil=…]
   const STILE = [
     ['ruhig', 'Ruhig', 'Standard aus deinem Design-Skill', WEICH, 260],
@@ -1182,6 +1192,11 @@
         + '</div>')
         + '</div>'
         + '<div class="raster zwei abstand">' + benachrKarte(e, zeile) + geminiKarte(e, zeile) + '</div>'
+        + karte('Stimme', '<div class="einst">'
+        +   zeile('Stimme', 'Liest Antworten vor, wenn du ins Mikrofon sprichst', '<button type="button" class="wahl-knopf gewaehlt" data-art="stimme" aria-haspopup="listbox" aria-expanded="false" aria-label="Stimme wählen">' + esc(stimmeName()) + '</button>')
+        +   zeile('Sprechtempo', '', seg('design', [[1, 'Normal'], [1.15, 'Etwas schneller'], [1.3, 'Schnell']], DS.tempo || 1.15, ' data-feld="tempo"'))
+        +   zeile('Probehören', 'Ein Beispielsatz in der gewählten Stimme', btn('probe', 'Anhören'), true)
+        + '</div>', ' abstand')
         + karte('Navigation', navReihe(), ' abstand')
         + karte('Aussehen', aussehen(), ' abstand')
         + karte('Kategorien', '<p class="leer" style="margin:-8px 0 16px">Lege fest, ob eine Kategorie normalerweise zu den fixen oder variablen Kosten zählt. Namen änderst du im Sheet im Tab „Kategorien“.</p><div class="einst">'
@@ -1543,14 +1558,15 @@
   }
   // Speichern über die Web-App oder in der Vorschau nachspielen.
   // zurueck: { fn, args } für den Rückweg; args darf eine Funktion (jetzt, vorher) sein.
-  function server(fn, args, lokal, text, knopf, zurueck) {
+  // ok/fehler: optional, z. B. für das Ja/Nein-Fenster von Gemini
+  function server(fn, args, lokal, text, knopf, zurueck, ok, fehler) {
     if (knopf) knopf.disabled = true;
     const vorher = structuredClone(D);
     const rueck = zurueck ? () => server(zurueck.fn, typeof zurueck.args === 'function' ? zurueck.args(D, vorher) : zurueck.args, () => { D = vorher; }, 'Rückgängig gemacht.') : null;
     if (online()) {
-      google.script.run.withSuccessHandler((d) => { neu(d); meldung(text, rueck); })
-        .withFailureHandler((err) => { if (knopf) knopf.disabled = false; meldung('Nicht gespeichert: ' + err.message); })[fn](...args);
-    } else { lokal(); neu(D); meldung(text + ' (Vorschau)', rueck); }
+      google.script.run.withSuccessHandler((d) => { neu(d); meldung(text, rueck); ok?.(); })
+        .withFailureHandler((err) => { if (knopf) knopf.disabled = false; meldung('Nicht gespeichert: ' + err.message); fehler?.(); })[fn](...args);
+    } else { lokal(); neu(D); meldung(text + ' (Vorschau)', rueck); ok?.(); }
   }
   function designSetzen(neuDS, text, ursprung) {
     const alt = DS;
@@ -1650,9 +1666,10 @@
       zeigen(true).then(() => app.querySelector('.kachel[data-wert="' + w + '"]')?.focus({ preventScroll: true })); }
     else if (a === 'monat') { richtung = +w > ringIndex() ? 'vor' : 'zurueck'; ringI = +w; zeigen(true).then(() => app.querySelector('.pfeil[aria-label="' + b.getAttribute('aria-label') + '"]:not(:disabled)')?.focus({ preventScroll: true })); }
     else if (a === 'design') {
-      const f = b.dataset.feld, wert = f === 'undo' ? +w : w, namen = { theme: 'Farbschema', kontrast: 'Kontrast', schrift: 'Schriftgröße', undo: 'Rückgängig-Hinweis' };
-      designSetzen({ ...DS, [f]: wert }, namen[f] + ' geändert.', f === 'theme' ? b : null);
+      const f = b.dataset.feld, wert = f === 'undo' || f === 'tempo' ? +w : w, namen = { theme: 'Farbschema', kontrast: 'Kontrast', schrift: 'Schriftgröße', undo: 'Rückgängig-Hinweis', tempo: 'Sprechtempo' };
+      designSetzen({ ...DS, [f]: wert }, namen[f] + ' geändert.', f === 'theme' ? b : null).then(() => { if (f === 'tempo') probeSprechen(); });
     }
+    else if (a === 'probe') probeSprechen(b);
     else if (a === 'bank-verbinden') bankAuswahl(b);
     else if (a === 'bank-weiter') { const f = app.querySelector('#bank-name'); bankWeiter(f.value.trim(), b); }
     else if (a === 'bank-neu') bankWeiter((D.einstellungen.bank || {}).bank || '', b);
@@ -1955,6 +1972,7 @@
     const art = knopf.dataset.art, box = knopf.closest('[data-box]');
     if (art === 'stil') return { titel: 'Bewegungsstil', liste: STILE.map((x) => [x[0], x[1], x[2]]), gewaehlt: DS.stil || 'ruhig' };
     if (art === 'gruss') return { titel: 'Begrüßung beim Öffnen', liste: GRUESSE.map((g) => [g[0], g[1], g[2]]), gewaehlt: DS.gruss || '' };
+    if (art === 'stimme') return { titel: 'Stimme', liste: stimmenListe(), gewaehlt: DS.stimme || '' };
     if (art === 'monat') return { titel: 'Monat wählen', liste: D.verlauf.map((m, i) => [i, mJahr(m.monat)]).reverse(), gewaehlt: String(ringIndex()) };
     if (art === 'vertrag') return { titel: 'Welchen Vertrag hast du gekündigt?', liste: aktive().map((v) => [v.zeile, v.anbieter + ', ' + eur.format(v.betrag)]), gewaehlt: box.dataset.wert || '' };
     return { titel: box.dataset.titel, liste: D.kategorien.map((k) => [k, k]), gewaehlt: box.dataset.wert || '' };
@@ -1989,6 +2007,11 @@
   function waehle(o) {
     const k = feld;
     schliesse(true);
+    if (k.dataset.art === 'stimme') {
+      const w = o.dataset.wert;
+      if (w !== (DS.stimme || '')) designSetzen({ ...DS, stimme: w }, 'Stimme: ' + stimmeName(w) + '.').then(() => { app.querySelector('[data-art=stimme]')?.focus({ preventScroll: true }); probeSprechen(); });
+      return;
+    }
     if (k.dataset.art === 'stil' || k.dataset.art === 'gruss') {
       const art = k.dataset.art, w = o.dataset.wert;
       if (w === (DS[art] || (art === 'stil' ? 'ruhig' : ''))) return;
@@ -2117,6 +2140,10 @@
     if (!t) return { text: '' };
     const frage = /\b(wie ?viel|wieviel|was|wann|welche[rsmn]?|wie hoch|habe ich|hab ich|bleibt|woher|wofür|wofuer|wovon|warum|wieso|weshalb|wer|erklär|erklaer)\b/.test(t) || /\?\s*$/.test(roh);
     if (/hilfe|was kann ich|befehle/.test(t)) return { text: 'Du kannst Seiten öffnen („Zeig Verträge“), suchen („Suche Funkfix“), Monate wechseln („Nächster Monat“) und fragen, zum Beispiel „Wie viel ist übrig?“, „Nächste Zahlung“ oder „Wie viel für Lebensmittel im Oktober?“.' + (kiAn() ? ' Alles andere beantwortet Gemini, zum Beispiel „Woher kommt die Abbuchung über 39,99 €?“.' : '') };
+    // Offener Vorschlag von Gemini: „Ja“ oder „Nein“ geht auch per Stimme
+    const offen1 = offeneKiAktion();
+    if (offen1 >= 0 && /^(ja|ja bitte|ja mach|mach das|mach|ok|okay|passt|bestätigen|bestaetigen)$/.test(t)) return { text: 'Okay.', kiJa: offen1 };
+    if (offen1 >= 0 && /^(nein|nee|lieber nicht|abbrechen|nicht)$/.test(t)) return { text: 'Okay, nichts geändert.', kiNein: offen1 };
     const g = roh.trim().match(/^(?:frag(?:e)?\s+)?gemini[\s,:]+(.+)/i);
     if (g && kiAn()) return { ki: g[1] };
     if (/rückgängig|rueckgaengig/.test(t)) {
@@ -2143,40 +2170,122 @@
   }
   // Gemini nur, wenn verbunden und in den Einstellungen nicht ausgeschaltet. In der Vorschau zum Ausprobieren an.
   const kiAn = () => !online() || (!!D.einstellungen?.gemini && D.einstellungen?.benachrichtigung?.fragen !== false);
-  let kiVerlauf = [];
+  let kiVerlauf = [], kiAktionen = [];
+  // Antwort von Gemini, dazu Vorschläge mit Ja/Nein. Geändert wird erst nach „Ja“, über dieselben Funktionen wie die Knöpfe (mit Rückgängig).
   function kiFragen(frage, box, gesprochen) {
+    stimmeStopp();
     box.setAttribute('aria-busy', 'true');
     box.innerHTML = '<span class="neben">Gemini denkt nach …</span>';
     const fertig = (antwort, fehler) => {
       box.removeAttribute('aria-busy');
-      if (!fehler) { kiVerlauf = kiVerlauf.concat({ f: frage, a: antwort }).slice(-3); }
-      box.innerHTML = esc(antwort) + '<span class="neben ki-quelle">' + (fehler ? '' : 'Antwort von Gemini, kann Fehler enthalten.') + '</span>';
+      const a = typeof antwort === 'string' ? { text: antwort } : antwort || {}, t = String(a.text || '');
+      kiAktionen = fehler ? [] : (a.aktionen || []).slice(0, 3);
+      if (!fehler) kiVerlauf = kiVerlauf.concat({ f: frage, a: t }).slice(-3);
+      box.innerHTML = esc(t) + kiAktionen.map((x, i) => '<div class="ki-aktion" data-i="' + i + '"><span class="stark">' + esc(x.titel) + '</span><span class="neben">' + esc(x.detail || '') + '</span>'
+        + '<div class="aktion"><button type="button" class="knopf primaer" data-ki-ja="' + i + '">Ja</button><button type="button" class="knopf" data-ki-nein="' + i + '">Nein</button></div></div>').join('')
+        + '<span class="neben ki-quelle">' + (fehler ? '' : 'Antwort von Gemini, kann Fehler enthalten.') + '</span>';
       if (!ruhig()) box.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: WEICH });
-      if (gesprochen && !fehler) sprich(antwort);
+      if (gesprochen && !fehler) sprich(t, a.audio);
     };
-    if (!online()) return setTimeout(() => fertig('In der Vorschau antwortet Gemini nicht. In deiner App steht hier die Antwort, zum Beispiel woher eine Abbuchung kommt.'), 600);
-    google.script.run.withSuccessHandler((a) => fertig(String(a || ''))).withFailureHandler((e) => fertig(e.message, true)).kiFrage(frage, kiVerlauf);
+    if (!online()) {
+      // Vorschau: zeigt, wie ein Vorschlag aussieht (ändert nichts)
+      const u = D.offeneEmpfaenger?.[0], kat = (D.kategorienInfo || []).find((k) => k.typ === 'Ausgabe' && k.fixvar === 'variabel')?.name;
+      const vorschlag = /immer|trag|ordne|kündig|kuendig|plan|variabel|fix/i.test(frage) && u && kat;
+      return setTimeout(() => fertig(vorschlag ? { text: 'Soll ich „' + u.empfaenger + '“ immer als „' + kat + '“ eintragen? Tipp auf Ja.',
+        aktionen: [{ art: 'regel', titel: '„' + u.empfaenger + '“ immer als „' + kat + '“', detail: u.anzahl + ' Buchungen. Gilt auch für künftige. (Beispiel in der Vorschau)', fn: 'zuordnen', args: [u.empfaenger, u.feld, kat], zurueck: { fn: 'zuordnungZurueck', args: [u.empfaenger, u.feld, kat] }, fertig: '„' + u.empfaenger + '“ ist jetzt immer „' + kat + '“.' }] }
+        : 'In der Vorschau antwortet Gemini nicht. In deiner App steht hier die Antwort, zum Beispiel woher eine Abbuchung kommt.'), 600);
+    }
+    google.script.run.withSuccessHandler((a) => fertig(a)).withFailureHandler((e) => fertig(e.message, true)).kiFrage(frage, kiVerlauf, gesprochen && /^gemini:/.test(DS.stimme || '') ? DS.stimme : '');
   }
+  function kiAktion(i, ja, knopf) {
+    const a = kiAktionen[i], el = sprache.querySelector('.ki-aktion[data-i="' + i + '"]');
+    if (!a || !el) return;
+    kiAktionen[i] = null;
+    stimmeStopp();
+    if (!ja) { el.innerHTML = '<span class="neben">Okay, nichts geändert.</span>'; return; }
+    const zurueck = a.art === 'geplant' ? { fn: 'speichereGeplant', args: (jetzt, vorher) => ['loeschen', { id: (jetzt.geplant.find((g) => !vorher.geplant.some((o) => o.id === g.id)) || {}).id }] } : a.zurueck;
+    el.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    knopf.textContent = 'Speichert …';
+    server(a.fn, a.args, () => {}, a.fertig || 'Erledigt.', null, zurueck,
+      () => { el.innerHTML = '<span class="neben">Erledigt: ' + esc(a.titel) + '</span>'; },
+      () => { kiAktionen[i] = a; el.querySelectorAll('button').forEach((x) => { x.disabled = false; }); knopf.textContent = 'Ja'; });
+  }
+  const offeneKiAktion = () => kiAktionen.findIndex((x) => x);
 
-  function sprich(text) {
-    if (!('speechSynthesis' in window) || !text) return;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/„|“/g, '')); u.lang = 'de-DE'; speechSynthesis.speak(u); } catch (x) {}
+  // ---------- Stimme ----------
+  // Gerätestimme (kostenlos, sofort) oder Gemini-Stimme (natürlicher, eigenes Tageslimit; ist es aufgebraucht, spricht das Gerät).
+  const GEMINI_STIMMEN = [['gemini:Kore', 'Gemini Kore', 'Frau, klar · braucht dein Gemini-Limit'], ['gemini:Aoede', 'Gemini Aoede', 'Frau, locker · braucht dein Gemini-Limit'],
+    ['gemini:Charon', 'Gemini Charon', 'Mann, sachlich · braucht dein Gemini-Limit'], ['gemini:Puck', 'Gemini Puck', 'Mann, munter · braucht dein Gemini-Limit']];
+  const geraeteStimmen = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []).filter((v) => /^de([-_]|$)/i.test(v.lang));
+  function besteStimme() {
+    const alle = geraeteStimmen(), gew = alle.find((v) => v.name === DS.stimme);
+    if (gew) return gew;
+    const punkte = (v) => (/natural|neural|premium|enhanced|wavenet|online/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1) + (/^de[-_]de/i.test(v.lang) ? 1 : 0);
+    return alle.sort((x, y) => punkte(y) - punkte(x))[0] || null;
+  }
+  const stimmenListe = () => [['', 'Automatisch', 'Die beste Stimme auf diesem Gerät']].concat(kiAn() ? GEMINI_STIMMEN : [], geraeteStimmen().map((v) => [v.name, v.name, v.localService ? 'Auf dem Gerät' : 'Online']));
+  function stimmeName(w = DS.stimme) {
+    const g = GEMINI_STIMMEN.find((x) => x[0] === w);
+    return g ? g[1] : w && geraeteStimmen().some((v) => v.name === w) ? w : 'Automatisch';
+  }
+  if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { const k = app.querySelector('[data-art=stimme]'); if (k) k.textContent = stimmeName(); });
+  let stimmeAudio = null, sprichNr = 0;
+  function sprichtAnzeigen(an) {
+    const b = sprache.querySelector('[data-stopp]');
+    if (b) { b.classList.toggle('an', an); b.tabIndex = an ? 0 : -1; b.setAttribute('aria-hidden', String(!an)); }
+  }
+  function stimmeStopp() {
+    sprichNr++;
+    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (x) {}
+    if (stimmeAudio) { stimmeAudio.pause(); stimmeAudio = null; }
+    sprichtAnzeigen(false);
+  }
+  // audio: WAV als Base64 von der Gemini-Stimme; ohne audio spricht das Gerät.
+  function sprich(text, audio) {
+    stimmeStopp();
+    if (!text) return;
+    const nr = sprichNr, tempo = +DS.tempo || 1.15, ende = () => { if (nr === sprichNr) { stimmeAudio = null; sprichtAnzeigen(false); } };
+    if (audio) {
+      const a = new Audio('data:audio/wav;base64,' + audio);
+      a.playbackRate = tempo; a.onended = ende; stimmeAudio = a;
+      a.play().then(() => { if (nr === sprichNr) sprichtAnzeigen(true); }).catch(() => { if (nr === sprichNr) sprich(text); });
+      return;
+    }
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text.replace(/„|“|"/g, '')), v = besteStimme();
+      u.lang = v ? v.lang : 'de-DE'; if (v) u.voice = v;
+      u.rate = tempo;
+      u.onstart = () => { if (nr === sprichNr) sprichtAnzeigen(true); };
+      u.onend = u.onerror = ende;
+      speechSynthesis.speak(u);
+    } catch (x) {}
+  }
+  function probeSprechen(knopf) {
+    const satz = 'Hallo. So klinge ich. Diesen Monat sind rund 420 € übrig.';
+    if (!/^gemini:/.test(DS.stimme || '') || !online()) return sprich(satz);
+    if (knopf) { knopf.disabled = true; knopf.textContent = 'Lädt …'; }
+    const fertig = () => { if (knopf) { knopf.disabled = false; knopf.textContent = 'Anhören'; } };
+    google.script.run.withSuccessHandler((a) => { fertig(); sprich(satz, a); })
+      .withFailureHandler((e) => { fertig(); meldung(e.message + ' Du hörst die Gerätestimme.'); sprich(satz); }).kiVorlesen(satz, DS.stimme);
   }
   const sprachStatus = (t) => { const el = document.getElementById('sprach-status'); if (el) el.textContent = t; };
   function ausfuehren(text, gesprochen) {
     const a = verstehe(text), box = sprache.querySelector('.sprach-antwort');
     if (!box) return;
     if (a.ki) return kiFragen(a.ki, box, gesprochen);
+    if (a.kiJa !== undefined || a.kiNein !== undefined) { const i = a.kiJa ?? a.kiNein, k = sprache.querySelector('[data-ki-' + (a.kiJa !== undefined ? 'ja' : 'nein') + '="' + i + '"]'); if (k) k.click(); return; }
     box.innerHTML = esc(a.text) + (a.suchen ? ' <button type="button" class="link" data-befehl-suche="' + esc(a.suchen) + '">Stattdessen „' + esc(a.suchen) + '“ suchen</button>' : '')
       + (a.genauer ? ' <button type="button" class="link" data-ki-frage="' + esc(a.genauer) + '">Genauer: Gemini fragen</button>' : '');
     if (!ruhig()) box.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: WEICH });
     if (gesprochen) sprich(a.text);
-    if (a.tun) setTimeout(() => { spracheZu(); a.tun(); }, 700);
+    if (a.tun) setTimeout(() => { spracheZu(true); a.tun(); }, 700);
   }
   function hoeren() {
     const knopf = sprache.querySelector('[data-hoeren]');
     if (!Erkenner || !knopf) return;
     if (hoertZu) { erkenner.stop(); return; }
+    stimmeStopp();
     erkenner = new Erkenner();
     erkenner.lang = 'de-DE'; erkenner.interimResults = true; erkenner.maxAlternatives = 1;
     gehoert = '';
@@ -2202,7 +2311,7 @@
     sprachVon = von || document.activeElement;
     sprache.innerHTML = '<div class="sprach-kopf"><button type="button" class="mikro-gross" data-hoeren aria-label="Zuhören starten"' + (Erkenner ? '' : ' disabled') + '>' + icon('mikro') + '</button>'
       + '<div><span class="stark" id="sprach-status">' + (Erkenner ? 'Tippe auf das Mikrofon und sprich.' : 'Sprechen geht in diesem Browser nicht. Tippe den Befehl.') + '</span><span class="neben" id="sprach-text"></span></div>'
-      + '<button type="button" class="x" data-schliessen aria-label="Schließen">' + icon('x') + '</button></div>'
+      + '<div class="sprach-rechts"><button type="button" class="stopp" data-stopp aria-hidden="true" tabindex="-1"><i aria-hidden="true"></i>Stopp</button><button type="button" class="x" data-schliessen aria-label="Schließen">' + icon('x') + '</button></div></div>'
       + '<form class="sprach-form"><input class="feld" name="befehl" placeholder="' + (kiAn() ? 'Oder Befehl oder Frage tippen' : 'Oder tippen, z. B. „Zeig Verträge“') + '" aria-label="Befehl eingeben" autocomplete="off" enterkeyhint="go"></form>'
       + '<div class="sprach-antwort" aria-live="polite"></div>'
       + '<div><div class="label" style="margin-bottom:8px">Zum Beispiel</div><div class="vorschlaege">' + (kiAn() ? BEISPIELE.slice(0, 4).concat('Woher kommen die 9,99 €?') : BEISPIELE).map((b) => '<button type="button" class="vorschlag" data-befehl="' + esc(b) + '">' + esc(b) + '</button>').join('') + '</div></div>';
@@ -2215,8 +2324,10 @@
     sprache.hidden = true; auf(sprache, von); schleierPruefen();
     if (Erkenner) hoeren(); else sprache.querySelector('input').focus();
   }
-  function spracheZu() {
+  // weiterReden: nur wenn ein Befehl das Fenster selbst schließt („Ich öffne Verträge.“ soll zu Ende gesprochen werden)
+  function spracheZu(weiterReden) {
     if (!offen(sprache)) return;
+    if (weiterReden !== true) stimmeStopp();
     if (hoertZu) erkenner.abort();
     zu(sprache); schleierPruefen();
     if (sprachVon?.isConnected) sprachVon.focus({ preventScroll: true });
@@ -2229,6 +2340,9 @@
   });
   sprache.addEventListener('click', (e) => {
     if (e.target.closest('[data-schliessen]')) return spracheZu();
+    if (e.target.closest('[data-stopp]')) { stimmeStopp(); return sprache.querySelector('[data-hoeren]')?.focus(); }
+    const kj = e.target.closest('[data-ki-ja], [data-ki-nein]');
+    if (kj) return kiAktion(+(kj.dataset.kiJa ?? kj.dataset.kiNein), kj.dataset.kiJa !== undefined, kj);
     if (e.target.closest('[data-hoeren]')) return hoeren();
     const b = e.target.closest('[data-befehl]');
     if (b) { sprache.querySelector('input').value = b.dataset.befehl; return ausfuehren(b.dataset.befehl, false); }
