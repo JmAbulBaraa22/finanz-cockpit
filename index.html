@@ -490,7 +490,9 @@
   @keyframes hoeren { from { transform: scale(1); opacity: .8; } to { transform: scale(1.8); opacity: 0; } }
   .sprach-form .feld { width: 100%; }
   .sprach-antwort:empty { display: none; }
-  .sprach-antwort { padding: 12px; border-radius: var(--r-feld); background: var(--kachel); color: var(--stark); line-height: 1.5; }
+  .sprach-antwort .ki-quelle { display: block; margin-top: 8px; font-size: 0.75rem; }
+  .sprach-antwort .ki-quelle:empty { display: none; }
+  .sprach-antwort { white-space: pre-line; padding: 12px; border-radius: var(--r-feld); background: var(--kachel); color: var(--stark); line-height: 1.5; }
   .sprache .vorschlaege { display: flex; flex-wrap: wrap; gap: 8px; }
   @media (max-width: 599px) {
     .sprache { left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; }
@@ -1034,6 +1036,10 @@
         +   karte('', '<div class="label">Verträge pro Monat im Durchschnitt</div><div class="gross">' + zaehlZahl('fix', D.fixMonat) + '</div><span class="vergleich">' + eur.format(D.fixJahr) + ' pro Jahr</span>')
         +   karte('Preisänderungen', preiserhoehungen())
         + '</div>' + karte('Nach Kategorie', balken(D.fixNachKategorie.map((k) => ({ name: k.kategorie, betrag: k.betrag })))) + '</div>'
+        + (D.einstellungen?.benachrichtigung?.ruecklage && D.ruecklage ? karte('Rücklage', D.ruecklage.posten.length
+          ? '<div class="label">Jeden Monat zurücklegen</div><div class="gross">' + eur.format(D.ruecklage.proMonat) + '</div><span class="vergleich">damit Jahres-, Halbjahres- und Quartalszahlungen gedeckt sind</span>'
+            + '<table class="abstand"><tbody>' + D.ruecklage.posten.map((p) => '<tr><td><span class="stark">' + esc(p.anbieter) + '</span><span class="neben">' + eur.format(p.betrag) + ' ' + esc(p.intervall) + (p.naechste ? ', nächste am ' + datumDe(p.naechste) : '') + '</span></td><td class="r stark">' + eur.format(p.proMonat) + '</td></tr>').join('') + '</tbody></table>'
+          : leer('Keine Jahres-, Halbjahres- oder Quartalszahlungen erkannt. Alles wird monatlich bezahlt.'), ' abstand') : '')
         + karte('Größte Kostenpunkte', D.top5.length ? '<table><tbody>' + D.top5.map((v) => '<tr><td><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + esc(v.kategorie) + ', ' + esc(v.intervall) + '</span></td><td class="r stark">' + eur.format(v.proMonat) + '</td></tr>').join('') + '</tbody></table><p class="leer abstand"><a href="#vertraege">Alle Verträge ansehen</a></p>' : leer('Noch keine Verträge erkannt.'), ' abstand');
     },
 
@@ -1131,7 +1137,7 @@
     },
 
     pruefen() {
-      const e = D.einstellungen || {}, RANG = { lauf: 0, bank: 0, datei: 1, bankleer: 2, konto: 2, abrechnung: 3, zeitnachweis: 4, vertrag: 5, kategorie: 6 };
+      const e = D.einstellungen || {}, RANG = { lauf: 0, bank: 0, mail: 0, datei: 1, gemini: 1, bankleer: 2, konto: 2, beleg: 3, abrechnung: 3, zeitnachweis: 4, vertrag: 5, kategorie: 6 };
       const P = D.pruefen.slice().sort((a, b) => (RANG[a.typ] ?? 9) - (RANG[b.typ] ?? 9));
       const ordnerKnopf = e.ordnerUrl ? '<a class="knopf" href="' + esc(e.ordnerUrl) + '" target="_blank" rel="noopener">Drive-Ordner öffnen</a>' : '';
       const knoepfe = (p) => {
@@ -1141,12 +1147,13 @@
         if (p.typ === 'lauf') k.push(btn('einlesen', 'Jetzt einlesen'), btn('automatik', 'Automatik neu starten'));
         if (p.typ === 'bank' || p.typ === 'bankleer') k.push(btn('bank-neu', 'Bank neu verbinden'));
         if (p.typ === 'datei') k.push(btn('erneut', 'Erneut versuchen', ' data-datei="' + esc(p.datei) + '"'));
+        if (p.typ === 'beleg') k.push(btn('zu-vertraegen-alle', 'Zu Verträgen'));
         if (['konto', 'abrechnung', 'zeitnachweis'].includes(p.typ)) k.push(ordnerKnopf);
-        if (['datei', 'konto', 'abrechnung', 'zeitnachweis'].includes(p.typ)) k.push(btn('ausblenden', 'Ausblenden', id + ' leise'));
+        if (['datei', 'konto', 'abrechnung', 'zeitnachweis', 'beleg', 'mail', 'gemini'].includes(p.typ)) k.push(btn('ausblenden', 'Ausblenden', id + ' leise'));
         return k.join('');
       };
       return kopf('Prüfen', P.length ? P.length + (P.length === 1 ? ' Punkt wartet' : ' Punkte warten') + ' auf dich' : 'Alles in Ordnung')
-        + karte('', P.length ? '<ul class="zeilen punkte">' + P.map((p) => '<li data-id="' + esc(p.id) + '"><div class="punkt"><span class="ausruf' + (['lauf', 'datei', 'bank'].includes(p.typ) ? ' rot' : '') + '" aria-hidden="true">!</span><div><span class="stark">' + esc(p.text) + '</span><span class="neben">' + esc(p.detail) + '</span></div></div>'
+        + karte('', P.length ? '<ul class="zeilen punkte">' + P.map((p) => '<li data-id="' + esc(p.id) + '"><div class="punkt"><span class="ausruf' + (['lauf', 'datei', 'bank', 'mail'].includes(p.typ) ? ' rot' : '') + '" aria-hidden="true">!</span><div><span class="stark">' + esc(p.text) + '</span><span class="neben">' + esc(p.detail) + '</span></div></div>'
           + '<div class="aktion">' + knoepfe(p) + '</div></li>').join('') + '</ul>'
           : leer('Keine fehlenden Dateien, keine Probleme beim Einlesen, alles zugeordnet.'))
         + (D.offeneEmpfaenger.length ? '<section class="karte abstand" id="zuordnen"><h2>Selbst zuordnen</h2><p class="leer" style="margin:-8px 0 16px">Wähle pro Empfänger eine Kategorie. Daraus wird eine Regel: Alle bisherigen und künftigen Buchungen dieses Empfängers landen dort.</p><ul class="zeilen zuordnen">'
@@ -1174,6 +1181,7 @@
         +   zeile('Bewegungsstil', esc(stil()[2]), '<button type="button" class="wahl-knopf gewaehlt" data-art="stil" aria-haspopup="listbox" aria-expanded="false" aria-label="Bewegungsstil wählen">' + esc(stil()[1]) + '</button>')
         + '</div>')
         + '</div>'
+        + '<div class="raster zwei abstand">' + benachrKarte(e, zeile) + geminiKarte(e, zeile) + '</div>'
         + karte('Navigation', navReihe(), ' abstand')
         + karte('Aussehen', aussehen(), ' abstand')
         + karte('Kategorien', '<p class="leer" style="margin:-8px 0 16px">Lege fest, ob eine Kategorie normalerweise zu den fixen oder variablen Kosten zählt. Namen änderst du im Sheet im Tab „Kategorien“.</p><div class="einst">'
@@ -1565,6 +1573,29 @@
     return Promise.resolve(fertig).catch(() => {});
   }
 
+  // ---------- Benachrichtigungen und Gemini (Einstellungen) ----------
+  const schalterB = (feld, an, label) => '<button type="button" class="schalter" role="switch" aria-checked="' + !!an + '" data-aktion="benachr" data-feld="' + feld + '" aria-label="' + label + '"><i></i>' + (an ? 'An' : 'Aus') + '</button>';
+  function benachrKarte(e, zeile) {
+    const B = e.benachrichtigung || {};
+    return karte('Benachrichtigungen', '<p class="leer" style="margin:-8px 0 16px">Per E-Mail an ' + esc(e.email || 'dein Google-Konto') + '. Jede Warnung kommt nur einmal.</p><div class="einst">'
+      + zeile('Kündigungswarnung', 'E-Mail, bevor die Kündigungsfrist abläuft', schalterB('kuendigung', B.kuendigung, 'Kündigungswarnung'), true)
+      + zeile('Wie lange vorher', 'Für die Kündigungswarnung', seg('vorlauf', [[30, '30 Tage'], [40, '40 Tage'], [60, '60 Tage'], [90, '90 Tage']], B.tage, B.kuendigung ? '' : ' disabled'))
+      + zeile('Kalender-Termin', 'Am letzten Kündigungstag, Erinnerung 7 Tage vorher', schalterB('kalender', B.kalender, 'Kalender-Termin'), true)
+      + zeile('Preiserhöhung', 'E-Mail, sobald ein Vertrag teurer wird', schalterB('preis', B.preis, 'Preiserhöhung'), true)
+      + zeile('Monatsbericht', 'Am 1. jedes Monats: Zahlen, Veränderungen, Kündigungen, Spar-Hinweise', schalterB('bericht', B.bericht, 'Monatsbericht'), true)
+      + zeile('Rücklage', 'Jahres- und Quartalszahlungen als Monatsbetrag, unter Fixkosten und im Bericht', schalterB('ruecklage', B.ruecklage, 'Rücklage'), true)
+      + '</div>');
+  }
+  function geminiKarte(e, zeile) {
+    const B = e.benachrichtigung || {};
+    return karte('Gemini', '<div class="einst">'
+      + (e.gemini ? zeile('Verbunden', 'Kostenlos. Läuft nur, wenn du fragst oder ein neuer Beleg da ist.', '<span class="badge plus">Aktiv</span>', true)
+        : zeile('Noch nicht verbunden', 'Im Sheet: Menü „Finanz-Cockpit › Gemini-Schlüssel eintragen“', '<span class="badge">Aus</span>', true))
+      + zeile('Belege lesen', 'Rechnungen und Verträge im Drive-Ordner „Dokumente“. Lohnabrechnungen nie.', schalterB('belege', B.belege, 'Belege lesen'), true)
+      + zeile('Fragen beantworten', 'Über das Mikrofon oben, z. B. „Woher kommt die Abbuchung über 39,99 €?“', schalterB('fragen', B.fragen, 'Fragen beantworten'), true)
+      + '</div>');
+  }
+
   // ---------- Bank (Enable Banking) ----------
   function bankZeile(b, zeile) {
     if (!b.verbunden) return zeile('Bank verbinden', 'Holt deine Umsätze automatisch, ohne CSV', btn('bank-verbinden', 'Bank verbinden')) + '<div id="bank-wahl"></div>';
@@ -1645,6 +1676,14 @@
       server('speichereEinstellung', ['takt', t], () => { D.einstellungen.takt = t; ohne((p) => p.typ === 'lauf'); }, a === 'automatik' ? 'Automatisches Einlesen läuft wieder.' : 'Wird jetzt ' + (t === 24 ? 'täglich' : 'alle ' + t + ' Stunden') + ' eingelesen.', b,
         a === 'takt' ? { fn: 'speichereEinstellung', args: ['takt', alt] } : null);
     }
+    else if (a === 'benachr' || a === 'vorlauf') {
+      const B = D.einstellungen.benachrichtigung, feld = a === 'vorlauf' ? 'tage' : b.dataset.feld, alt = B[feld], neuW = a === 'vorlauf' ? +w : !alt;
+      if (a === 'benachr') nachziehe('[data-aktion=benachr][data-feld="' + feld + '"]', 'aria-checked', String(alt));
+      const TEXTE = { kuendigung: 'Kündigungswarnung', kalender: 'Kalender-Termin', preis: 'Preiserhöhung', bericht: 'Monatsbericht', ruecklage: 'Rücklage', belege: 'Belege lesen', fragen: 'Fragen an Gemini' };
+      server('speichereEinstellung', ['benachrichtigung', { feld, wert: neuW }], () => { B[feld] = neuW; },
+        a === 'vorlauf' ? 'Kündigungswarnung kommt jetzt ' + neuW + ' Tage vorher.' : TEXTE[feld] + (neuW ? ' ist an.' : ' ist aus.'), null,
+        { fn: 'speichereEinstellung', args: ['benachrichtigung', { feld, wert: alt }] });
+    }
     else if (a === 'fixvar') {
       const k = D.kategorienInfo.find((x) => x.name === b.dataset.kat), alt = k.fixvar;
       server('speichereEinstellung', ['kategorie:' + k.name, w], () => { k.fixvar = w; }, '„' + k.name + '“ zählt jetzt als ' + w + '.', null, { fn: 'speichereEinstellung', args: ['kategorie:' + k.name, alt] });
@@ -1687,6 +1726,7 @@
     }
     else if (a === 'springen') document.getElementById('zuordnen')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     else if (a === 'zu-vertraegen') { vFilter = 'offen'; location.hash = '#vertraege'; }
+    else if (a === 'zu-vertraegen-alle') { vFilter = 'aktiv'; location.hash = '#vertraege'; }
     else if (a === 'ausblenden') server('blendeAus', [b.dataset.id], () => ohne((p) => p.id === b.dataset.id), 'Ausgeblendet.', null, { fn: 'blendeEin', args: [b.dataset.id] });
     else if (a === 'erneut') { b.textContent = 'Liest ein …'; server('erneutVersuchen', [b.dataset.datei], () => ohne((p) => p.datei === b.dataset.datei), 'Die Datei wurde noch einmal eingelesen.', b); }
     else if (a.startsWith('geplant-')) {
@@ -2014,7 +2054,8 @@
 
 
   // ---------- Sprachsteuerung ----------
-  // Die Spracherkennung des Browsers macht aus Sprache Text (kostenlos). Was gemeint ist, erkennt dieser Code selbst, ohne KI und ohne Kosten.
+  // Die Spracherkennung des Browsers macht aus Sprache Text (kostenlos). Befehle und einfache Fragen erkennt dieser Code selbst, ohne KI.
+  // Was er nicht kennt, geht an Gemini (nur wenn verbunden und eingeschaltet).
   const sprache = document.getElementById('sprache');
   const Erkenner = window.SpeechRecognition || window.webkitSpeechRecognition;
   const BEISPIELE = ['Wie viel ist übrig?', 'Nächste Zahlung', 'Wie viel für Lebensmittel?', 'Zeig Verträge', 'Suche Funkfix', 'Nächster Monat'];
@@ -2074,8 +2115,10 @@
   function verstehe(roh) {
     const t = roh.toLowerCase().replace(/[.,!?„“"]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!t) return { text: '' };
-    const frage = /\b(wie ?viel|wieviel|was|wann|welche|wie hoch|habe ich|hab ich|bleibt)\b/.test(t) || /\?\s*$/.test(roh);
-    if (/hilfe|was kann ich|befehle/.test(t)) return { text: 'Du kannst Seiten öffnen („Zeig Verträge“), suchen („Suche Funkfix“), Monate wechseln („Nächster Monat“) und fragen, zum Beispiel „Wie viel ist übrig?“, „Nächste Zahlung“ oder „Wie viel für Lebensmittel im Oktober?“.' };
+    const frage = /\b(wie ?viel|wieviel|was|wann|welche[rsmn]?|wie hoch|habe ich|hab ich|bleibt|woher|wofür|wofuer|wovon|warum|wieso|weshalb|wer|erklär|erklaer)\b/.test(t) || /\?\s*$/.test(roh);
+    if (/hilfe|was kann ich|befehle/.test(t)) return { text: 'Du kannst Seiten öffnen („Zeig Verträge“), suchen („Suche Funkfix“), Monate wechseln („Nächster Monat“) und fragen, zum Beispiel „Wie viel ist übrig?“, „Nächste Zahlung“ oder „Wie viel für Lebensmittel im Oktober?“.' + (kiAn() ? ' Alles andere beantwortet Gemini, zum Beispiel „Woher kommt die Abbuchung über 39,99 €?“.' : '') };
+    const g = roh.trim().match(/^(?:frag(?:e)?\s+)?gemini[\s,:]+(.+)/i);
+    if (g && kiAn()) return { ki: g[1] };
     if (/rückgängig|rueckgaengig/.test(t)) {
       const b = document.querySelector('#meldung:not([hidden]) button');
       return b ? { text: 'Rückgängig gemacht.', tun: () => b.click() } : { text: 'Gerade gibt es nichts zum Rückgängigmachen.' };
@@ -2088,13 +2131,31 @@
     if (!frage && /(nächste[rn]?|naechste[rn]?) monat|monat danach/.test(t)) return ringIndex() < D.verlauf.length - 1 ? { text: mJahr(D.verlauf[ringIndex() + 1].monat) + '.', tun: ring(ringIndex() + 1) } : { text: 'Das ist schon der neueste Monat.' };
     if (!frage && /(vorige[rn]?|vorherige[rn]?) monat|monat davor/.test(t)) return ringIndex() > 0 ? { text: mJahr(D.verlauf[ringIndex() - 1].monat) + '.', tun: ring(ringIndex() - 1) } : { text: 'Weiter zurück geht es im Ring nicht.' };
     const antwort = beantworte(t);
-    if (antwort && (frage || !SEITEN_WORTE.some(([, re]) => re.test(t)))) return antwort;
+    if (antwort && (frage || !SEITEN_WORTE.some(([, re]) => re.test(t)))) return kiAn() && frage ? { ...antwort, genauer: roh.trim() } : antwort;
+    if (frage && kiAn()) return { ki: roh.trim() }; // Fragen, die dieser Code nicht kennt, beantwortet Gemini
     const ym = monatImSatz(t), i = ym ? D.verlauf.findIndex((m) => m.monat === ym) : -1;
     if (i >= 0 && !SEITEN_WORTE.some(([, re]) => re.test(t))) return { text: mJahr(ym) + '.', tun: ring(i) };
     const seite = SEITEN_WORTE.find(([, re]) => re.test(t));
     if (seite) return { text: 'Ich öffne ' + SEITEN.find((x) => x[0] === seite[0])[1] + '.', tun: () => { location.hash = '#' + seite[0]; } };
     if (antwort) return antwort;
+    if (kiAn()) return { ki: roh.trim() };
     return { text: 'Das habe ich nicht verstanden. Sag zum Beispiel „Zeig Verträge“ oder „Wie viel ist übrig?“.', suchen: roh.trim() };
+  }
+  // Gemini nur, wenn verbunden und in den Einstellungen nicht ausgeschaltet. In der Vorschau zum Ausprobieren an.
+  const kiAn = () => !online() || (!!D.einstellungen?.gemini && D.einstellungen?.benachrichtigung?.fragen !== false);
+  let kiVerlauf = [];
+  function kiFragen(frage, box, gesprochen) {
+    box.setAttribute('aria-busy', 'true');
+    box.innerHTML = '<span class="neben">Gemini denkt nach …</span>';
+    const fertig = (antwort, fehler) => {
+      box.removeAttribute('aria-busy');
+      if (!fehler) { kiVerlauf = kiVerlauf.concat({ f: frage, a: antwort }).slice(-3); }
+      box.innerHTML = esc(antwort) + '<span class="neben ki-quelle">' + (fehler ? '' : 'Antwort von Gemini, kann Fehler enthalten.') + '</span>';
+      if (!ruhig()) box.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: WEICH });
+      if (gesprochen && !fehler) sprich(antwort);
+    };
+    if (!online()) return setTimeout(() => fertig('In der Vorschau antwortet Gemini nicht. In deiner App steht hier die Antwort, zum Beispiel woher eine Abbuchung kommt.'), 600);
+    google.script.run.withSuccessHandler((a) => fertig(String(a || ''))).withFailureHandler((e) => fertig(e.message, true)).kiFrage(frage, kiVerlauf);
   }
 
   function sprich(text) {
@@ -2105,7 +2166,9 @@
   function ausfuehren(text, gesprochen) {
     const a = verstehe(text), box = sprache.querySelector('.sprach-antwort');
     if (!box) return;
-    box.innerHTML = esc(a.text) + (a.suchen ? ' <button type="button" class="link" data-befehl-suche="' + esc(a.suchen) + '">Stattdessen „' + esc(a.suchen) + '“ suchen</button>' : '');
+    if (a.ki) return kiFragen(a.ki, box, gesprochen);
+    box.innerHTML = esc(a.text) + (a.suchen ? ' <button type="button" class="link" data-befehl-suche="' + esc(a.suchen) + '">Stattdessen „' + esc(a.suchen) + '“ suchen</button>' : '')
+      + (a.genauer ? ' <button type="button" class="link" data-ki-frage="' + esc(a.genauer) + '">Genauer: Gemini fragen</button>' : '');
     if (!ruhig()) box.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: WEICH });
     if (gesprochen) sprich(a.text);
     if (a.tun) setTimeout(() => { spracheZu(); a.tun(); }, 700);
@@ -2140,9 +2203,9 @@
     sprache.innerHTML = '<div class="sprach-kopf"><button type="button" class="mikro-gross" data-hoeren aria-label="Zuhören starten"' + (Erkenner ? '' : ' disabled') + '>' + icon('mikro') + '</button>'
       + '<div><span class="stark" id="sprach-status">' + (Erkenner ? 'Tippe auf das Mikrofon und sprich.' : 'Sprechen geht in diesem Browser nicht. Tippe den Befehl.') + '</span><span class="neben" id="sprach-text"></span></div>'
       + '<button type="button" class="x" data-schliessen aria-label="Schließen">' + icon('x') + '</button></div>'
-      + '<form class="sprach-form"><input class="feld" name="befehl" placeholder="Oder tippen, z. B. „Zeig Verträge“" aria-label="Befehl eingeben" autocomplete="off" enterkeyhint="go"></form>'
+      + '<form class="sprach-form"><input class="feld" name="befehl" placeholder="' + (kiAn() ? 'Oder Befehl oder Frage tippen' : 'Oder tippen, z. B. „Zeig Verträge“') + '" aria-label="Befehl eingeben" autocomplete="off" enterkeyhint="go"></form>'
       + '<div class="sprach-antwort" aria-live="polite"></div>'
-      + '<div><div class="label" style="margin-bottom:8px">Zum Beispiel</div><div class="vorschlaege">' + BEISPIELE.map((b) => '<button type="button" class="vorschlag" data-befehl="' + esc(b) + '">' + esc(b) + '</button>').join('') + '</div></div>';
+      + '<div><div class="label" style="margin-bottom:8px">Zum Beispiel</div><div class="vorschlaege">' + (kiAn() ? BEISPIELE.slice(0, 4).concat('Woher kommen die 9,99 €?') : BEISPIELE).map((b) => '<button type="button" class="vorschlag" data-befehl="' + esc(b) + '">' + esc(b) + '</button>').join('') + '</div></div>';
     sprache._anim?.cancel(); sprache._zu = false; sprache.hidden = false;
     if (!handy() && von) {
       const r = von.getBoundingClientRect();
@@ -2161,7 +2224,8 @@
   document.addEventListener('click', (e) => {
     const k = e.target.closest('[data-sprache]');
     if (k) { e.stopPropagation(); return spracheAuf(k); }
-    if (!sprache.contains(e.target) && offen(sprache) && !e.target.closest('#schleier')) spracheZu();
+    // composedPath: auch wenn der Knopf beim Klick schon ersetzt wurde (Antwort von Gemini), zählt er als „im Fenster“
+    if (!e.composedPath().includes(sprache) && offen(sprache) && !e.target.closest('#schleier')) spracheZu();
   });
   sprache.addEventListener('click', (e) => {
     if (e.target.closest('[data-schliessen]')) return spracheZu();
@@ -2170,6 +2234,8 @@
     if (b) { sprache.querySelector('input').value = b.dataset.befehl; return ausfuehren(b.dataset.befehl, false); }
     const s = e.target.closest('[data-befehl-suche]');
     if (s) { spracheZu(); sucheAuf(s.dataset.befehlSuche); }
+    const k = e.target.closest('[data-ki-frage]');
+    if (k) kiFragen(k.dataset.kiFrage, sprache.querySelector('.sprach-antwort'), false);
   });
   sprache.addEventListener('submit', (e) => { e.preventDefault(); const v = e.target.elements.befehl.value; if (v.trim()) ausfuehren(v, false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && offen(sprache)) spracheZu(); });
