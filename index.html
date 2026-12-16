@@ -1,0 +1,2209 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finanz-Cockpit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<script>
+  // Aussehen aus den Einstellungen: Farbschema, eigene Farben, Kontrast, Schriftgröße. Wird vor dem Zeichnen angewendet.
+  window.fcDesign = function (d) {
+    d = d || {};
+    var r = document.documentElement, st = r.style;
+    d.theme ? r.dataset.theme = d.theme : delete r.dataset.theme;
+    var hell = d.theme ? d.theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+    ['--akzent', '--blau', '--rot', '--orange', '--gruen', '--blau-text', '--rot-text', '--orange-text', '--gruen-text', '--stark', '--text', '--leise', '--rand'].forEach(function (k) { st.removeProperty(k); });
+    var f = d.farben || {}, ziel = { akzent: '--akzent', einkommen: '--blau', fix: '--rot', variabel: '--orange', uebrig: '--gruen' };
+    Object.keys(ziel).forEach(function (k) {
+      if (!f[k]) return;
+      st.setProperty(ziel[k], f[k]);
+      if (k !== 'akzent') st.setProperty(ziel[k] + '-text', 'color-mix(in oklab, ' + f[k] + ' 70%, ' + (hell ? 'hsl(200 10% 10%)' : 'hsl(200 10% 90%)') + ')');
+    });
+    var K = { weich: hell ? ['hsl(200 10% 16%)', 'hsl(200 8% 36%)', 'hsl(200 6% 46%)', 'hsl(0 0% 0% / .06)'] : ['hsl(200 10% 84%)', 'hsl(200 8% 64%)', 'hsl(200 6% 58%)', 'hsl(0 0% 100% / .06)'],
+              hoch: hell ? ['hsl(200 10% 4%)', 'hsl(200 8% 18%)', 'hsl(200 6% 28%)', 'hsl(0 0% 0% / .2)'] : ['hsl(200 10% 97%)', 'hsl(200 8% 84%)', 'hsl(200 6% 74%)', 'hsl(0 0% 100% / .18)'] }[d.kontrast];
+    if (K) ['--stark', '--text', '--leise', '--rand'].forEach(function (k, i) { st.setProperty(k, K[i]); });
+    st.fontSize = { klein: '93.75%', gross: '112.5%' }[d.schrift] || '';
+    r.dataset.stil = d.stil || 'ruhig';
+  };
+  try { window.fcDesign(JSON.parse(localStorage.getItem('fc-design')) || { theme: localStorage.getItem('fc-theme') || '' }); } catch (e) {}
+</script>
+<style>
+  /* Dark ist Standard, Light über System oder Einstellungen. L-Stufen nach Master-Design, Farben mit dem Dataviz-Prüfskript getestet. */
+  :root {
+    color-scheme: dark;
+    /* Ebenen: Basis L4 → Karte L10 → Fläche in der Karte L16 → Overlay L26 (heller = näher) */
+    --bg: hsl(200 8% 4%); --flaeche: hsl(200 7% 10%); --hoch: hsl(200 6% 16%); --kachel: hsl(200 6% 16%); --pille: hsl(200 6% 26%); --leise-overlay: hsl(200 6% 72%);
+    --stark: hsl(200 10% 90%); --text: hsl(200 8% 70%); --leise: hsl(200 6% 60%);
+    --rand: hsl(0 0% 100% / .08); --hover: hsl(200 10% 50% / .14);
+    --akzent: #2fb39c; --grau: #525b60; --grau-text: hsl(200 6% 66%);
+    --rot: #d6524a; --orange: #c8932e; --gruen: #3d9a72; --blau: #5b8fd6; --blau-text: hsl(214 65% 72%);
+    --rot-text: hsl(4 72% 70%); --orange-text: hsl(38 62% 62%); --gruen-text: hsl(152 42% 60%);
+    --schatten: 0 24px 48px -12px #00000073, 0 2px 4px #00000099, inset 0 1px 0 #ffffff14;
+    --overlay: hsl(200 6% 26%);
+    --weich: cubic-bezier(.2, .8, .2, 1); --feder: cubic-bezier(.34, 1.56, .64, 1);
+    --r-karte: 12px; --r-feld: 8px; --r-badge: 6px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme=dark]) {
+      color-scheme: light;
+      --bg: hsl(200 10% 96%); --flaeche: hsl(200 10% 99%); --hoch: hsl(200 10% 99%); --kachel: hsl(200 10% 95%); --pille: hsl(200 10% 99%); --leise-overlay: hsl(200 6% 40%);
+      --stark: hsl(200 10% 10%); --text: hsl(200 8% 30%); --leise: hsl(200 6% 40%); --rand: hsl(0 0% 0% / .09);
+      --akzent: #008470; --grau: #a9b2b7; --grau-text: hsl(200 6% 40%);
+      --rot: #c63d36; --orange: #b8860b; --gruen: #0d7a55; --blau: #2f6db5; --blau-text: #2a62a3;
+      --rot-text: #b3332d; --orange-text: #8a6408; --gruen-text: #0b6b4a;
+      --schatten: 0 24px 48px -12px #0000001f, 0 2px 4px #0000000f, inset 0 1px 0 #fff;
+      --overlay: hsl(200 10% 99%);
+    }
+  }
+  :root[data-theme=light] {
+    color-scheme: light;
+    --bg: hsl(200 10% 96%); --flaeche: hsl(200 10% 99%); --hoch: hsl(200 10% 99%); --kachel: hsl(200 10% 95%); --pille: hsl(200 10% 99%); --leise-overlay: hsl(200 6% 40%);
+    --stark: hsl(200 10% 10%); --text: hsl(200 8% 30%); --leise: hsl(200 6% 40%); --rand: hsl(0 0% 0% / .09);
+    --akzent: #008470; --grau: #a9b2b7; --grau-text: hsl(200 6% 40%);
+    --rot: #c63d36; --orange: #b8860b; --gruen: #0d7a55; --blau: #2f6db5; --blau-text: #2a62a3;
+    --rot-text: #b3332d; --orange-text: #8a6408; --gruen-text: #0b6b4a;
+    --schatten: 0 24px 48px -12px #0000001f, 0 2px 4px #0000000f, inset 0 1px 0 #fff;
+    --overlay: hsl(200 10% 99%);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 0.875rem/1.5 "Instrument Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-x: clip; }
+  h1, h2 { color: var(--stark); font-weight: 600; margin: 0; }
+  h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+  p { line-height: 1.6; }
+  h2 { font-size: 1rem; line-height: 1.25; margin-bottom: 16px; }
+  a { color: inherit; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 4px; }
+
+  /* Navigation: unten auf dem Handy (4 Seiten + Mehr), links am Computer (alle Seiten) */
+  nav {
+    position: fixed; inset: auto 0 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr);
+    background: var(--hoch); border-top: 1px solid var(--rand); padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav a, nav button {
+    min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    text-decoration: none; color: var(--leise); font-size: 0.75rem; font-weight: 500; position: relative; background: none; border: 0; cursor: pointer;
+  }
+  nav [aria-current=page] { color: var(--stark); }
+  nav a, nav button { z-index: 1; }
+  .nav-pille { position: absolute; left: 0; top: 0; opacity: 0; border-radius: 14px; background: color-mix(in srgb, var(--akzent) 16%, transparent); pointer-events: none; }
+  nav [aria-current=page] svg { stroke: var(--akzent); }
+  svg.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  nav .zahl { position: absolute; top: 6px; left: calc(50% + 6px); background: var(--akzent); color: var(--bg); border-radius: var(--r-badge); font-size: 0.6875rem; padding: 0 4px; line-height: 16px; }
+  nav .nur-pc, .marke { display: none; }
+
+  main { padding: 24px 16px 104px; max-width: 1120px; }
+  .kopf { margin-bottom: 24px; }
+  .kopf p { margin: 4px 0 0; color: var(--leise); }
+  .karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--r-karte); padding: 20px; box-shadow: var(--schatten); }
+  .raster { display: grid; gap: 16px; align-items: start; }
+  .zwei { grid-template-columns: minmax(0, 1fr); }
+  .abstand { margin-top: 16px; }
+  .label { color: var(--leise); font-size: 0.75rem; font-weight: 500; }
+  .gross { color: var(--stark); font-size: 2.5rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; margin: 4px 0 8px; }
+  .mittel { color: var(--stark); font-size: 1.25rem; font-weight: 600; line-height: 1.2; margin-top: 4px; }
+  .vergleich { color: var(--leise); }
+  .minus { color: var(--rot-text); }
+  .plus { color: var(--gruen-text); }
+  .warn { color: var(--orange-text); }
+  .blau { color: var(--blau-text); }
+  .leer { color: var(--leise); margin: 0; }
+  .stark { color: var(--stark); }
+  .leer.abstand { margin-top: 16px; }
+  .neben { display: block; color: var(--leise); font-size: 0.8125rem; }
+  .nowrap { white-space: nowrap; }
+  .neben.minus { color: var(--rot-text); } .neben.plus { color: var(--gruen-text); }
+
+  .haupt { display: grid; gap: 16px; }
+  .aufteilung { display: grid; gap: 8px; margin: 24px 0 0; }
+  .aufteilung div { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--rand); }
+  .aufteilung div:last-child { border: 0; padding-bottom: 0; }
+  .aufteilung dd { margin: 0; color: var(--stark); font-weight: 500; }
+  .aufteilung .summe { border-top: 1px solid var(--leise); padding-top: 8px; }
+  .stapel { display: grid; gap: 16px; }
+  .stapel .karte { display: flex; flex-direction: column; justify-content: center; text-decoration: none; }
+  .stapel a.karte:hover { border-color: var(--leise); }
+  .spark { width: 100%; height: 48px; display: block; margin-top: 16px; }
+
+  .balken { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .balken li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .balken .wert { color: var(--stark); font-weight: 500; text-align: right; }
+  .balken .spur { grid-column: 1 / -1; height: 8px; background: var(--rand); border-radius: 4px; }
+  .balken .spur i { display: block; height: 100%; background: var(--akzent); border-radius: 4px; }
+
+  .split { display: flex; gap: 4px; height: 12px; margin: 16px 0 12px; }
+  .split i { border-radius: 4px; }
+  .legende { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--leise); font-size: 0.8125rem; }
+  .legende span::before, .muster { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
+  .legende .linie::before, .muster.linie { height: 2px; vertical-align: 3px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--leise); font-weight: 500; font-size: 0.8125rem; padding: 0 0 8px; white-space: nowrap; }
+  td { padding: 12px 0; border-top: 1px solid var(--rand); vertical-align: top; }
+  tr:first-child > td { border-top: 0; }
+  td + td, th + th { padding-left: 16px; }
+  .r { text-align: right; white-space: nowrap; }
+  tfoot td { border-top: 1px solid var(--leise); font-weight: 600; }
+  .tab-scroll { overflow-x: auto; }
+  /* Hinweis am Stift in der letzten Spalte rechtsbündig, sonst ragt er aus der Tabelle und sie wird seitlich verschiebbar */
+  td:last-child > [data-label]::after { left: auto; right: 0; translate: 0 0; transform-origin: bottom right; }
+  .nur-mobil { display: none; }
+  .badge { display: inline-block; border-radius: var(--r-badge); border: 1px solid var(--rand); padding: 0 8px; font-size: 0.75rem; color: var(--leise); line-height: 18px; white-space: nowrap; }
+  .badge.minus { color: var(--rot-text); border-color: color-mix(in srgb, var(--rot-text) 35%, transparent); }
+  .badge.warn { color: var(--orange-text); border-color: color-mix(in srgb, var(--orange-text) 35%, transparent); }
+  .badge.plus { color: var(--gruen-text); border-color: color-mix(in srgb, var(--gruen-text) 35%, transparent); }
+
+  /* Diagramme */
+  .diagramm { position: relative; }
+  .diagramm svg { display: block; width: 100%; height: 240px; overflow: visible; }
+  .diagramm svg * { pointer-events: none; }
+  .diagramm svg .ziel { pointer-events: all; }
+  .diagramm.ziehbar { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; border-radius: var(--r-feld); }
+  .diagramm.ziehbar.zieht { cursor: grabbing; }
+  .diagramm.ziehbar:focus-visible { outline: 2px solid var(--akzent); outline-offset: 4px; }
+  .diagramm text, .ring text { fill: var(--leise); font: 500 0.6875rem "Instrument Sans", sans-serif; }
+  .tip, .meldung { --leise: var(--leise-overlay); }
+  .tip { position: absolute; pointer-events: none; background: var(--overlay); border: 1px solid var(--rand); border-radius: var(--r-feld); box-shadow: var(--schatten); padding: 8px 12px; min-width: 190px; display: none; z-index: 9; }
+  .diagramm, .ring { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .tip b { color: var(--stark); display: block; margin-bottom: 4px; }
+  .tip div { display: flex; justify-content: space-between; gap: 16px; }
+  .ring-karte { display: grid; gap: 24px; align-items: center; }
+  .ring { width: 200px; height: 200px; margin: 0 auto; display: block; }
+  .ring [data-i] { transition: opacity .15s; }
+  .ring:hover [data-i]:not(:hover) { opacity: .45; }
+  .ring .mitte-wert { fill: var(--blau-text); font-size: 1.125rem; font-weight: 600; }
+  .ring-legende .summe { font-weight: 600; }
+  .ring-legende .summe dt { color: var(--stark); }
+  .ring-legende { display: grid; gap: 12px; margin: 0; }
+  .ring-legende div { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--rand); }
+  .ring-legende div:last-child { border: 0; padding: 0; }
+  .ring-legende dd { margin: 0; text-align: right; }
+  .ring-legende .prozent { color: var(--leise); min-width: 3.5em; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--leise); min-height: 44px; display: flex; align-items: center; }
+
+  /* Kleine Bedienelemente */
+  .knopf, .pfeil, .x, .segment button, .wahl-knopf, .kachel, .farbe, .such-knopf, .vorschlag, .schalter, nav a, nav button { transition: transform .16s var(--feder), translate .24s var(--feder), border-color .16s, background-color .16s, color .16s; }
+  .knopf:active:not(:disabled), .pfeil:active:not(:disabled), .x:active, .segment button:active, .kachel:active, .farbe:active, .such-knopf:active, .vorschlag:active, .schalter:active, nav a:active, nav button:active, .wahl-knopf:active { transform: scale(.96); }
+  .knopf.primaer:disabled { background: transparent; border-color: var(--rand); color: var(--leise); }
+  .feld[aria-invalid=true] { border-color: var(--rot); }
+  .bank-wahl { display: grid; gap: 8px; padding: 12px 0 4px; }
+  .bank-wahl .feld { width: 100%; }
+  .bank-wahl .knopf { justify-self: start; }
+  .feld-fehler { color: var(--rot-text); font-size: 0.75rem; min-height: 1em; }
+
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  .knopf.primaer { background: var(--akzent); border-color: var(--akzent); color: var(--bg); }
+  .knopf.primaer:not(:disabled):hover { color: var(--bg); filter: brightness(1.08); }
+  .wahl-knopf, .knopf, .feld { height: 36px; border-radius: var(--r-feld); font-size: 0.875rem; line-height: 1; }
+  .knopf { font-weight: 500; }
+  .wahl-knopf {
+    flex: 1; min-width: 0; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: var(--kachel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23889499' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center;
+    color: var(--text); border: 1px solid var(--rand); padding: 0 28px 0 12px;
+  }
+  .wahl-knopf:hover, .wahl-knopf[aria-expanded=true] { border-color: var(--leise); }
+  .wahl-knopf.gewaehlt { color: var(--stark); }
+  .knopf { background: transparent; color: var(--stark); border: 1px solid var(--leise); padding: 0 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .knopf:disabled { color: var(--leise); border-color: var(--rand); cursor: default; }
+  .knopf:not(:disabled):hover { border-color: var(--akzent); color: var(--akzent); }
+  .feld { background: var(--kachel); color: var(--stark); border: 1px solid var(--rand); padding: 0 12px; width: 100%; }
+  .feld:hover { border-color: var(--leise); }
+  .segment { position: relative; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--kachel); border: 1px solid var(--rand); border-radius: var(--r-feld); }
+  .segment button { height: 28px; padding: 0 12px; border: 0; border-radius: var(--r-badge); background: transparent; color: var(--leise); font-size: 0.8125rem; cursor: pointer; white-space: nowrap; }
+  .segment button:hover { color: var(--stark); }
+  .segment button { position: relative; z-index: 1; }
+  .segment button[aria-pressed=true] { color: var(--stark); }
+  .segment .pille { position: absolute; left: 0; top: 0; opacity: 0; border-radius: 4px; background: var(--pille); box-shadow: inset 0 0 0 1px var(--rand); pointer-events: none; }
+  .segment button[aria-pressed=true][data-wert="unwichtig"] { color: var(--orange-text); }
+  .segment button:disabled { cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  /* Kopfzeile mit Suche */
+  .kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .such-knopf { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--rand); border-radius: var(--r-feld); background: var(--flaeche); color: var(--leise); cursor: pointer; flex: none; }
+  .such-knopf:hover { border-color: var(--leise); color: var(--stark); }
+  .such-knopf kbd { font: inherit; font-size: 0.75rem; border: 1px solid var(--rand); border-radius: 4px; padding: 0 4px; }
+  /* Aufklapp-Kacheln unter dem Diagramm */
+  .kacheln { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+  .kachel { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--rand); border-radius: var(--r-feld); background: var(--kachel); color: var(--text); cursor: pointer; text-align: left; }
+  .kachel:hover { border-color: var(--leise); color: var(--stark); }
+  .kachel[aria-expanded=true] { border-color: var(--akzent); color: var(--stark); }
+  .kachel svg { transition: transform .3s var(--weich); }
+  .kachel[aria-expanded=true] svg { transform: rotate(90deg); }
+  .aufgeklappt { margin-top: 16px; }
+  .monat-titel { color: var(--stark); font-weight: 600; margin: 16px 0 4px; display: flex; justify-content: space-between; }
+  .monat-titel:first-child { margin-top: 0; }
+  /* Farbwahl in den Einstellungen */
+  .farben { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .farben.benannt { gap: 16px; }
+  .farbe-name { display: grid; justify-items: center; gap: 4px; font-size: 0.75rem; color: var(--leise); }
+  .farbe { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--flaeche); box-shadow: 0 0 0 1px var(--rand); background: var(--c); cursor: pointer; padding: 0; position: relative; }
+  .farbe[aria-pressed=true] { box-shadow: 0 0 0 2px var(--stark); }
+  .farbe input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .farbe.eigen { background: conic-gradient(from 0deg, #d6524a, #c8932e, #3d9a72, #2fb39c, #5b8fd6, #9a7ad6, #d6524a); }
+  .link { background: none; border: 0; padding: 0; color: var(--leise); text-decoration: underline; cursor: pointer; font-size: 0.8125rem; }
+  .link:hover { color: var(--stark); }
+  /* Ladezustand */
+  .skelett { background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--r-karte); }
+  @media (prefers-reduced-motion: no-preference) { .skelett { animation: puls 1.2s ease-in-out infinite alternate; } }
+  @keyframes puls { to { opacity: .5; } }
+  /* Vertrag bearbeiten: klappt direkt unter der Zeile auf */
+  tr.offen > td { background: var(--hover); }
+  tr.offen > td:first-child { border-radius: var(--r-feld) 0 0 0; }
+  tr.offen > td:last-child { border-radius: 0 var(--r-feld) 0 0; }
+  tr.offen .x { color: var(--akzent); }
+  td:first-child { padding-left: 8px; } td:last-child { padding-right: 8px; }
+  th:first-child { padding-left: 8px; } th:last-child { padding-right: 8px; }
+  .edit-zeile > td { border-top: 0; padding: 0 8px 16px; background: var(--hover); border-radius: 0 0 var(--r-feld) var(--r-feld); }
+  .inline-form { width: 0; min-width: 100%; padding: 16px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: var(--r-feld); display: grid; gap: 16px; text-align: left; white-space: normal; }
+  .inline-form .felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+  .inline-form label, .inline-form .feldgruppe { display: grid; gap: 8px; color: var(--leise); font-size: 0.8125rem; }
+  .inline-form .feld, .inline-form .wahl-knopf { height: 36px; width: 100%; flex: none; }
+  .inline-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .inline-fuss .neben { max-width: 60ch; margin: 0; }
+  .inline-fuss .knoepfe { display: flex; gap: 8px; margin-left: auto; }
+  .inline-fuss .knopf { height: 36px; padding: 0 16px; }
+  /* Suche */
+  .suche[hidden] { display: none; }
+  .suche { position: fixed; z-index: 7; left: 50%; top: 10vh; translate: -50% 0; width: min(94vw, 640px); max-height: 76vh; display: flex; flex-direction: column; background: var(--hoch); border: 1px solid var(--rand); border-radius: var(--r-karte); box-shadow: var(--schatten); overflow: hidden; }
+  .such-zeile { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--rand); }
+  .such-zeile input { flex: 1; height: 36px; border: 0; background: none; color: var(--stark); font-size: 1rem; outline: none; }
+  .such-zeile input::-webkit-search-cancel-button { display: none; }
+  .treffer { list-style: none; margin: 0; padding: 8px; overflow-y: auto; }
+  .treffer li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 12px 12px; border-radius: var(--r-feld); cursor: default; }
+  .treffer li.aktiv { background: var(--hover); }
+  .suche .titel-zeile { color: var(--leise); font-size: 0.75rem; padding: 8px 12px 4px; display: block; }
+  .treffer mark { background: color-mix(in srgb, var(--akzent) 28%, transparent); color: var(--stark); border-radius: 2px; padding: 0 0; }
+  .vorschlaege { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 12px 8px; }
+  .vorschlag { height: 28px; padding: 0 12px; border: 1px solid var(--rand); border-radius: 14px; background: var(--kachel); color: var(--text); cursor: pointer; font-size: 0.8125rem; }
+  .vorschlag:hover { border-color: var(--leise); color: var(--stark); }
+  html[data-vt=thema]::view-transition-old(root), html[data-vt=thema]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  .knopf.leise { border-color: var(--rand); color: var(--leise); }
+  a.knopf { display: inline-flex; align-items: center; text-decoration: none; }
+  .karte-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .karte-kopf h2 { margin: 0; }
+  .monatwahl { display: inline-flex; align-items: center; gap: 4px; }
+  .monatwahl .wahl-knopf { flex: none; width: 152px; }
+  .pfeil, .x { position: relative; width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0; border-radius: var(--r-feld); cursor: pointer; flex: none; }
+  .pfeil { border: 1px solid var(--rand); background: var(--kachel); color: var(--text); }
+  .pfeil:hover:not(:disabled) { border-color: var(--leise); color: var(--stark); }
+  .pfeil:disabled { opacity: .35; cursor: default; }
+  .x { border: 0; background: none; color: var(--leise); }
+  .x:hover { background: var(--hover); color: var(--stark); }
+  .ikon-paar { display: grid; place-items: center; }
+  .ikon-paar > svg { grid-area: 1 / 1; transition: transform .3s var(--weich), opacity .2s; }
+  .ikon-paar > .i2, [aria-expanded=true] > .ikon-paar > .i1 { opacity: 0; transform: rotate(45deg) scale(.6); }
+  [aria-expanded=true] > .ikon-paar > .i2 { opacity: 1; transform: none; }
+  .schalter i::after { transition: transform .26s var(--feder); }
+  [data-label]::after { content: attr(data-label); position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; z-index: 4; padding: 4px 8px; border-radius: var(--r-badge); background: var(--overlay); color: var(--stark); font-size: 0.75rem; font-weight: 500; line-height: 1.3; white-space: nowrap; box-shadow: var(--schatten); pointer-events: none; opacity: 0; transform: translateY(4px) scale(.92); transform-origin: bottom center; transition: opacity .16s, transform .2s var(--weich); }
+  [data-label]:focus-visible::after { opacity: 1; transform: none; }
+  @media (hover: hover) { [data-label]:hover::after { opacity: 1; transform: none; transition-delay: .3s; } }
+  .stapel a.karte { background-image: radial-gradient(240px circle at var(--lx, -999px) var(--ly, -999px), color-mix(in srgb, var(--stark) 6%, transparent), transparent 70%); }
+  .funke { position: fixed; z-index: 10; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--akzent); pointer-events: none; }
+  #funken { position: fixed; inset: 0; z-index: 10; pointer-events: none; view-transition-name: funken; }
+
+  .pfeil svg, .x svg { width: 16px; height: 16px; }
+  /* Schalter kündbar / unkündbar */
+  .schalter { display: inline-flex; align-items: center; gap: 8px; min-width: 7.5em; height: 30px; padding: 0; border: 0; background: none; color: var(--leise); font-size: 0.8125rem; cursor: pointer; }
+  .schalter i { position: relative; width: 32px; height: 18px; border-radius: 9px; background: var(--grau); transition: background .15s; flex: none; }
+  .schalter i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: hsl(200 10% 98%); transition: transform .15s; }
+  .schalter[aria-checked=true] { color: var(--stark); }
+  .schalter[aria-checked=true] i { background: var(--akzent); }
+  .schalter[aria-checked=true] i::after { transform: translateX(14px); }
+  .bewerten li.gedimmt > :not(.aktion), .bewerten li.gedimmt .segment { opacity: .4; }
+  /* Hinweise mit Ausrufezeichen */
+  .ausruf { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: color-mix(in srgb, var(--orange) 20%, transparent); color: var(--orange-text); font-weight: 600; font-size: 0.75rem; line-height: 1; }
+  .ausruf.rot { background: color-mix(in srgb, var(--rot) 20%, transparent); color: var(--rot-text); }
+  .punkt { display: flex; gap: 12px; align-items: flex-start; }
+  .fehlt { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--orange-text); text-decoration: none; font-size: 0.8125rem; }
+  .fehlt .ausruf { width: 16px; height: 16px; font-size: 0.6875rem; }
+  .fehlt:hover { text-decoration: underline; }
+  /* Geplante Ausgaben und Rechner */
+  .plan-form { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .plan-form [name=text] { grid-column: 1 / -1; }
+  .frage { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; background: var(--bg); border: 1px solid var(--rand); border-radius: var(--r-feld); }
+  .frage > span:nth-child(2) { flex: 1 1 220px; }
+  .frage .knoepfe { display: flex; gap: 8px; }
+  .feld.r { text-align: right; }
+  .posten { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .posten > li, .posten > div { display: grid; grid-template-columns: minmax(0, 1fr) 112px 30px; gap: 8px; align-items: center; }
+  .gross.kompakt { font-size: 2rem; }
+  .klein { font-size: 0.75rem; color: var(--leise); }
+
+  .zeilen { list-style: none; margin: 0; padding: 0; }
+  .zeilen > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--rand); }
+  .zeilen > li:first-child { border-top: 0; padding-top: 0; }
+  .zeilen > li:last-child { padding-bottom: 0; }
+  .zeilen .aktion { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .zuordnen .aktion { max-width: 280px; }
+  .einst { display: grid; gap: 12px; }
+  .einst-zeile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rand); }
+  .einst-zeile.kurz { grid-template-columns: minmax(0, 1fr) auto; }
+  .einst-zeile:first-of-type { border-top: 0; padding-top: 0; }
+  /* Navigation sortieren */
+  .reihen > li { padding: 12px 0; }
+  .reihen > li.grenze { border-bottom: 1px solid var(--leise); }
+  .reihen > li.grenze + li { border-top: 0; }
+  .reihen-name { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .reihen-name .icon { color: var(--leise); }
+  .reihen .knoepfe { display: flex; gap: 8px; }
+  .pfeil.rund { border-radius: 50%; width: 36px; height: 36px; }
+  .einst-form { display: flex; gap: 8px; max-width: 360px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .links a { text-decoration: none; display: inline-flex; align-items: center; }
+
+  /* Schwebendes: Auswahlmenü, Mehr-Menü, Meldung */
+  .auswahl { position: fixed; z-index: 8; margin: 0; padding: 8px; list-style: none; width: 248px; max-height: 320px; overflow-y: auto; background: var(--hoch); border: 1px solid var(--rand); border-radius: var(--r-karte); box-shadow: var(--schatten); font-size: 0.8125rem; }
+  .auswahl:focus-visible { outline: none; }
+  .auswahl[hidden], .schleier[hidden], .meldung[hidden] { display: none; }
+  .auswahl li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: var(--r-feld); color: var(--text); cursor: pointer; }
+  .auswahl li a { display: flex; align-items: center; gap: 12px; text-decoration: none; width: 100%; }
+  .auswahl li.aktiv { background: var(--hover); color: var(--stark); }
+  .auswahl li[aria-selected=true] { color: var(--stark); font-weight: 500; }
+  .auswahl li[aria-selected=true]::after { content: ""; width: 12px; height: 7px; border: solid var(--akzent); border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px); flex: none; }
+  .auswahl .titel { color: var(--leise); padding: 8px 12px 8px; cursor: default; font-size: 0.75rem; }
+  .schleier { position: fixed; inset: 0; z-index: 6; background: hsl(0 0% 0% / .4); }
+  .meldung { position: fixed; left: 50%; bottom: 80px; translate: -50% 0; z-index: 9; width: max-content; max-width: min(92vw, 520px); display: flex; align-items: center; gap: 16px; background: var(--overlay); color: var(--stark); border: 1px solid var(--rand); border-radius: var(--r-karte); box-shadow: var(--schatten); padding: 12px 12px 12px 16px; overflow: hidden; }
+  .meldung:not(:has(button)) { padding-right: 16px; }
+  .meldung button { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-feld); background: var(--hover); color: var(--akzent); font-weight: 600; cursor: pointer; }
+  .meldung button:hover { background: color-mix(in srgb, var(--akzent) 18%, transparent); }
+  .meldung .zeit { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--akzent); transform-origin: left; }
+
+  @media (max-width: 599px) {
+    .weg { display: none; }
+    td .nur-mobil { display: block; }
+    .pfeil { width: 40px; height: 40px; border-radius: 50%; }
+    .monatwahl .pfeil { width: 44px; height: 44px; }
+    .auswahl { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; max-height: 64vh; border-radius: 16px; padding: 8px; font-size: 0.9375rem; }
+    .auswahl li { padding: 12px; }
+    /* Mehr-Menü über der Leiste: der Mehr-Knopf (jetzt X) bleibt sichtbar und tippbar */
+    #mehr { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    nav:has([aria-expanded=true]) { z-index: 7; }
+    .posten > li, .posten > div { grid-template-columns: minmax(0, 1fr) 96px 30px; }
+    .suche { top: 0; width: 100vw; max-height: 100vh; height: 100vh; border-radius: 0; }
+    /* Übersicht kürzer: zwei kleine Karten nebeneinander, „Bitte prüfen“ als eine Zeile */
+    .stapel.kpis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+    .stapel.kpis .karte { padding: 16px; justify-content: flex-start; }
+    .stapel .karte.breit { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+    .stapel .karte.breit .mittel { margin: 0; font-size: 1rem; }
+    .ring { width: 176px; height: 176px; }
+    .ring-karte { gap: 16px; }
+    .segment { flex-wrap: nowrap; max-width: 100%; }
+    .segment button { flex: 1 1 auto; padding: 0 8px; }
+    .einst-zeile.kurz:has(> div > .neben):has(.segment, .farben > :nth-child(3)) { grid-template-columns: minmax(0, 1fr); }
+    .reihen .pfeil.rund { width: 44px; height: 44px; }
+    .stapel .nur-mobil, .kachel .nur-mobil { display: inline; }
+    .such-knopf .text, .such-knopf kbd { display: none; }
+    .such-knopf { width: 44px; height: 44px; justify-content: center; padding: 0; }
+    .inline-form .feldgruppe { grid-column: 1 / -1; }
+    td.r .neben { white-space: normal; }
+    .inline-form { padding: 12px; }
+    .edit-zeile > td { padding: 0 4px 12px; }
+  }
+  @media (min-width: 720px) {
+    main { padding: 32px 32px 104px; }
+    .zwei { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .haupt { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .gross { font-size: 3rem; }
+    h1 { font-size: 2rem; }
+    .ring-karte { grid-template-columns: 220px minmax(0, 1fr); }
+    .zuordnen > li { grid-template-columns: minmax(0, 1fr) auto minmax(0, 260px); }
+    .zuordnen .aktion { grid-column: auto; }
+    .punkte > li { grid-template-columns: minmax(0, 1fr) auto; }
+    .punkte .aktion { grid-column: auto; justify-content: flex-end; }
+    .plan-form { grid-template-columns: 150px 120px minmax(0, 1fr) auto; }
+    .plan-form [name=text] { grid-column: auto; }
+    .bewerten > li { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .bewerten .aktion { grid-column: auto; }
+    .einst-zeile { grid-template-columns: minmax(0, 1fr) auto; }
+  }
+  @media (min-width: 960px) {
+    nav { inset: 0 auto 0 0; width: 224px; display: flex; flex-direction: column; gap: 4px; padding: 24px 12px; border-top: 0; border-right: 1px solid var(--rand); background: var(--flaeche); overflow-y: auto; }
+    nav a, nav button { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: var(--r-feld); font-size: 0.875rem; }
+    nav a:hover { color: var(--stark); }
+    .nav-pille { border-radius: var(--r-feld); background: var(--hoch); }
+    nav .zahl { position: static; margin-left: auto; }
+    nav .nur-pc { display: flex; }
+    nav .nur-handy { display: none; }
+    nav .unten { margin-top: auto; }
+    .marke { display: block; color: var(--stark); font-weight: 600; font-size: 1rem; padding: 0 12px 20px; }
+    main { margin-left: 224px; padding: 40px 48px 64px; }
+    .meldung { bottom: 24px; left: calc(50% + 112px); }
+  }
+
+  /* Bewegung (Master-Design 5.7): weich, kurz, unterbrechbar */
+
+  /* Begrüßung */
+  .gruss { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: hsl(0 0% 0% / .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
+  .gruss-karte { display: grid; gap: 8px; justify-items: center; padding: 32px 48px; border-radius: 24px; background: var(--hoch); border: 1px solid var(--rand); box-shadow: var(--schatten); text-align: center; }
+  .gruss-ar { font: 600 2.5rem/1.4 "Noto Naskh Arabic", "Segoe UI", "Geeza Pro", system-ui, sans-serif; color: var(--stark); }
+  .gruss-text { font-size: 0.9375rem; font-weight: 500; color: var(--leise); }
+  .auswahl li > span > .neben { display: block; font-size: 0.75rem; color: var(--leise); margin-top: 2px; }
+
+  /* Bewegungsstile (Einstellungen → Bedienung). Ruhig = Standard ohne Zusatz. */
+  .welle-box { position: fixed; overflow: hidden; pointer-events: none; }
+  .welle-box i { position: absolute; border-radius: 50%; }
+  html[data-stil=wasser] .welle-box i { background: radial-gradient(circle, color-mix(in srgb, var(--akzent) 40%, transparent) 0 35%, transparent 70%); }
+  html[data-stil=welle] .welle-box i { border: 2px solid var(--akzent); box-shadow: 0 0 12px var(--akzent), inset 0 0 12px var(--akzent); }
+  html[data-stil=glas] .nav-pille, html[data-stil=glas] .segment .pille {
+    background: color-mix(in srgb, var(--stark) 9%, transparent); -webkit-backdrop-filter: blur(8px) saturate(1.6); backdrop-filter: blur(8px) saturate(1.6);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / .28), inset 0 -1px 0 hsl(0 0% 0% / .18), inset 0 0 0 1px color-mix(in srgb, var(--stark) 14%, transparent), 0 4px 12px hsl(0 0% 0% / .16); }
+  html[data-stil=linse] .nav-pille, html[data-stil=linse] .segment .pille {
+    background: color-mix(in srgb, var(--bg) 80%, black);
+    box-shadow: 0 0 0 1px var(--akzent), 0 0 12px color-mix(in srgb, var(--akzent) 50%, transparent), inset 0 0 8px color-mix(in srgb, var(--akzent) 28%, transparent); }
+  html[data-stil=linse] nav [aria-current=page] .icon { color: var(--akzent); transform: scale(1.12); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--akzent) 60%, transparent)); }
+  nav .icon { transition: transform .3s var(--feder), color .2s, translate .3s var(--feder); }
+  html[data-stil=bounce] nav [aria-current=page] .icon { animation: hops .5s cubic-bezier(.34, 1.56, .64, 1); }
+  html[data-stil=bounce] .knopf:active:not(:disabled), html[data-stil=bounce] .segment button:active { transform: scale(.92); }
+  @keyframes hops { 40% { transform: translateY(-6px) scale(1.1); } }
+  html[data-stil=welle] .nav-pille, html[data-stil=welle] .segment .pille {
+    background: color-mix(in srgb, var(--akzent) 12%, transparent);
+    box-shadow: inset 0 -2px 0 var(--akzent), 0 8px 16px -8px color-mix(in srgb, var(--akzent) 80%, transparent); }
+  html[data-stil=spot] .nav-pille, html[data-stil=spot] .segment .pille {
+    background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--akzent) 34%, transparent), transparent 75%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--akzent) 70%, transparent); }
+  html[data-stil=spot] nav a:not([aria-current]) .icon, html[data-stil=spot] nav button:not([aria-current]) .icon { opacity: .55; }
+  html[data-stil=schwebend] .nav-pille { background: var(--hoch); box-shadow: var(--schatten); translate: 0 -2px; }
+  html[data-stil=schwebend] .segment .pille { background: var(--pille); box-shadow: 0 6px 14px -6px hsl(0 0% 0% / .5), inset 0 1px 0 hsl(0 0% 100% / .1); translate: 0 -1px; }
+  @media (max-width: 959px) {
+    html[data-stil=schwebend] .nav-pille { border-radius: 50%; background: var(--akzent); box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--akzent) 75%, transparent), 0 2px 4px hsl(0 0% 0% / .3); translate: none; }
+    html[data-stil=schwebend] nav [aria-current=page] .icon { stroke: var(--bg); translate: 0 -16px; }
+    html[data-stil=schwebend] nav [aria-current=page] .zahl { translate: 6px -16px; box-shadow: 0 0 0 2px var(--hoch); }
+  }
+  @media (prefers-reduced-motion: reduce) { html[data-stil] nav [aria-current=page] .icon { animation: none; } }
+
+  /* Sprachsteuerung */
+  .kopf-knoepfe { display: flex; gap: 8px; flex: none; }
+  .mikro-knopf { position: relative; width: 36px; justify-content: center; padding: 0; }
+  .sprache { position: fixed; z-index: 7; width: 360px; max-height: 80vh; overflow-y: auto; padding: 16px; display: grid; gap: 12px; background: var(--hoch); border: 1px solid var(--rand); border-radius: var(--r-karte); box-shadow: var(--schatten); }
+  .sprache[hidden] { display: none; }
+  .sprach-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+  .sprach-kopf .neben { display: block; color: var(--text); margin-top: 4px; min-height: 1.2em; }
+  .mikro-gross { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--akzent); color: var(--bg); cursor: pointer; transition: transform .16s var(--feder); }
+  .mikro-gross:active { transform: scale(.94); }
+  .mikro-gross svg { width: 22px; height: 22px; stroke: currentColor; }
+  .mikro-gross:disabled { background: var(--kachel); color: var(--leise); cursor: default; }
+  .mikro-gross.hoert::before, .mikro-gross.hoert::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--akzent); animation: hoeren 1.4s cubic-bezier(.2, .8, .2, 1) infinite; pointer-events: none; }
+  .mikro-gross.hoert::after { animation-delay: .7s; }
+  @keyframes hoeren { from { transform: scale(1); opacity: .8; } to { transform: scale(1.8); opacity: 0; } }
+  .sprach-form .feld { width: 100%; }
+  .sprach-antwort:empty { display: none; }
+  .sprach-antwort { padding: 12px; border-radius: var(--r-feld); background: var(--kachel); color: var(--stark); line-height: 1.5; }
+  .sprache .vorschlaege { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 599px) {
+    .sprache { left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(76px + env(safe-area-inset-bottom)); width: auto; }
+    .mikro-knopf { width: 44px; height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .mikro-gross.hoert::before, .mikro-gross.hoert::after { animation: none; opacity: .6; transform: scale(1.3); } }
+  nav { view-transition-name: nav; }
+  .meldung { view-transition-name: meldung; }
+  html.ohne-namen * { view-transition-name: none !important; }
+  ::view-transition { pointer-events: none; background: var(--bg); }
+  ::view-transition-group(*) { animation-duration: .26s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .2s; }
+  html[data-vt=seite]::view-transition-old(root) { animation: .09s ease-in both vt-aus; }
+  html[data-vt=seite]::view-transition-new(root) { animation: .26s cubic-bezier(.2, .8, .2, 1) .09s both vt-hoch; }
+  /* Änderungen auf derselben Seite: nichts blinkt. Was gleich bleibt, steht still; nur Zeilen, die kommen, gehen oder wandern, bewegen sich. */
+  html[data-vt]:not([data-vt=seite], [data-vt=thema])::view-transition-old(root) { animation: none; opacity: 0; }
+  html[data-vt]:not([data-vt=seite], [data-vt=thema])::view-transition-new(root) { animation: none; }
+  html[data-vt]:not([data-vt=seite], [data-vt=thema])::view-transition-old(*) { animation: none; opacity: 0; }
+  html[data-vt]:not([data-vt=seite], [data-vt=thema])::view-transition-new(*) { animation: none; }
+  ::view-transition-old(*):only-child, html[data-vt]:not([data-vt=seite], [data-vt=thema])::view-transition-old(*):only-child { animation: .2s ease-in both vt-weg; opacity: 1; }
+  ::view-transition-new(*):only-child, html[data-vt]:not([data-vt=seite], [data-vt=thema])::view-transition-new(*):only-child { animation: .28s var(--weich) both vt-kommt; }
+  html[data-vt=vor][data-vt]:not([data-vt=seite])::view-transition-old(vt-uebersicht-ring) { animation: .24s ease-in both nach-links; opacity: 1; }
+  html[data-vt=vor][data-vt]:not([data-vt=seite])::view-transition-new(vt-uebersicht-ring) { animation: .28s var(--weich) both von-rechts; }
+  html[data-vt=zurueck][data-vt]:not([data-vt=seite])::view-transition-old(vt-uebersicht-ring) { animation: .24s ease-in both nach-rechts; opacity: 1; }
+  html[data-vt=zurueck][data-vt]:not([data-vt=seite])::view-transition-new(vt-uebersicht-ring) { animation: .28s var(--weich) both von-links; }
+  @keyframes vt-weg { to { opacity: 0; transform: translateX(-16px) scale(.98); } }
+  @keyframes vt-kommt { from { opacity: 0; transform: scale(.96); } }
+  @keyframes nach-links { to { opacity: 0; transform: translateX(-32px); } }
+  @keyframes nach-rechts { to { opacity: 0; transform: translateX(32px); } }
+  @keyframes von-rechts { from { opacity: 0; transform: translateX(32px); } }
+  @keyframes von-links { from { opacity: 0; transform: translateX(-32px); } }
+  @keyframes vt-aus { to { opacity: 0; } }
+  @keyframes vt-hoch { from { opacity: 0; transform: translateY(10px); } }
+
+  /* Handy (Skill handy-design): schwebende runde Leiste, weiche Formen, Touch-Ziele ab 44 px, Bottom-Sheets mit Griff */
+  html { overscroll-behavior-y: contain; }
+  @media (max-width: 959px) {
+    nav { inset: auto 8px calc(8px + env(safe-area-inset-bottom)) 8px; padding-bottom: 0; border: 1px solid var(--rand); border-radius: 24px; box-shadow: var(--schatten);
+      background: color-mix(in srgb, var(--hoch) 86%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+    main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+    .meldung { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  }
+  /* Leiste am Handy nur mit Symbolen (Text bleibt für Screenreader), Symbole größer */
+  @media (max-width: 959px) {
+    nav .nav-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    nav svg.icon { width: 26px; height: 26px; stroke-width: 1.6; }
+    nav a, nav button { min-height: 60px; }
+    nav .zahl { top: 8px; left: calc(50% + 8px); }
+  }
+  @media (max-width: 599px) {
+    :root { --r-karte: 16px; }
+    /* Verträge-Filter: über die ganze Breite verteilt, Zahl leiser */
+    .chips .segment { display: flex; width: 100%; }
+    .chips .segment button { flex: 1 1 0; padding: 0 4px; }
+    .segment .nur-mobil { display: inline; }
+    .segment .anzahl { opacity: .7; margin-left: 2px; }
+    .segment button[aria-pressed=true] .anzahl { opacity: 1; }
+    /* Einstellungen: Text oben, Auswahl darunter über die ganze Breite (überall gleich). Kategorien bleiben einzeilig. */
+    .einst-zeile:not(:has([data-kat])) { grid-template-columns: minmax(0, 1fr); }
+    .einst-zeile:not(:has([data-kat])) > div:last-child { justify-self: stretch; }
+    .einst-zeile:not(:has([data-kat])) .segment { display: flex; width: 100%; }
+    .einst-zeile:not(:has([data-kat])) .segment button { flex: 1 1 0; }
+    .einst-zeile:not(:has([data-kat])) .farben { justify-content: center; gap: 12px; }
+    .einst-zeile:not(:has([data-kat])) > div:last-child > .knopf, .einst-zeile:not(:has([data-kat])) > div:last-child > .wahl-knopf { width: 100%; justify-content: center; }
+    .einst-zeile .links { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .einst-zeile .links .knopf { justify-content: center; }
+    /* Sparen: Bewerten-Zeile größer und ordentlich in einer Reihe */
+    .bewerten .aktion { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+    .bewerten .segment { display: flex; width: 100%; }
+    .bewerten .segment button { flex: 1 1 0; height: 36px; font-size: 0.875rem; }
+    .bewerten .schalter { font-size: 0.875rem; min-width: 0; gap: 10px; }
+    .bewerten .schalter i { width: 40px; height: 24px; border-radius: 12px; }
+    .bewerten .schalter i::after { width: 20px; height: 20px; }
+    .bewerten .schalter[aria-checked=true] i::after { transform: translateX(16px); }
+    .such-knopf, .mikro-knopf { border-radius: 50%; }
+    .segment { border-radius: 999px; }
+    .segment .pille, .segment button { border-radius: 999px; }
+    .segment button { height: 32px; }
+    .segment button::before, .x::before, .pfeil::before { content: ""; position: absolute; inset: -6px; }
+    .segment button::before { inset: -8px 0; }
+    .segment button { min-width: 44px; }
+    .schalter { height: 44px; }
+    .farbe { width: 36px; height: 36px; }
+    .farbe::before { content: ""; position: absolute; inset: -6px; }
+    .knopf, .wahl-knopf, .inline-fuss .knopf { height: 44px; border-radius: 999px; padding: 0 16px; }
+    .feld, .inline-form .feld, .inline-form .wahl-knopf { height: 44px; font-size: 1rem; }
+    .feld { border-radius: 12px; }
+    .kachel { border-radius: 12px; }
+    .auswahl { border-radius: 20px; padding-top: 4px; }
+    .auswahl::before, .sprache::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--leise); opacity: .5; margin: 4px auto 8px; }
+    .sprache { border-radius: 20px; padding-top: 8px; }
+    .sprache::before { margin: 0 auto; }
+  }
+  /* Zum Aktualisieren herunterziehen */
+  .ziehen { position: fixed; left: 50%; top: 0; z-index: 4; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; display: grid; place-items: center; background: var(--hoch); border: 1px solid var(--rand); box-shadow: var(--schatten); color: var(--akzent); pointer-events: none; opacity: 0; translate: 0 -48px; }
+  .ziehen svg { width: 20px; height: 20px; }
+  .ziehen.laedt svg { animation: drehen .8s linear infinite; }
+  @keyframes drehen { to { rotate: 360deg; } }
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f5f6" media="(prefers-color-scheme: light)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanzen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+// App-Modus: google.script.run wird zu einem Aufruf an die Apps-Script-Web-App (POST, Schlüssel nur auf diesem Gerät).
+(function () {
+  var KEY = 'fc-app';
+  var lies = function () { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  window.FC_APP = {
+    lies: lies,
+    speichere: function (c) { localStorage.setItem(KEY, JSON.stringify(c)); },
+    bereit: function () { var c = lies(); return !!(c.url && c.schluessel); }
+  };
+  // QR-Code aus dem Sheet („Handy verbinden“): #verbinden=<Base64 {u, k}> speichern und aus der Adresse löschen.
+  var m = /^#verbinden=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (m) {
+    try {
+      var j = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (String(j.u).indexOf('https://script.google.com/') === 0 && /^[0-9a-f]{32,128}$/.test(j.k)) window.FC_APP.speichere({ url: j.u, schluessel: j.k });
+    } catch (e) { /* kaputter Link: normale Eingabe zeigen */ }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  function rufe(fn, args, ok, fehler) {
+    var c = lies();
+    fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ schluessel: c.schluessel, fn: fn, args: args }) })
+      .then(function (r) { if (!r.ok) throw new Error('Server antwortet mit ' + r.status); return r.json(); })
+      .then(function (a) { if (a.ok) { if (ok) ok(a.wert); } else if (fehler) fehler(new Error(a.fehler)); })
+      .catch(function (e) { if (fehler) fehler(new Error(/fetch|network|load/i.test(e.message) ? 'Keine Verbindung zum Internet oder falsche Adresse' : e.message)); });
+  }
+  function runner(ok, fehler) {
+    return new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { return runner(f, fehler); };
+      if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      return function () { rufe(name, Array.prototype.slice.call(arguments), ok, fehler); };
+    } });
+  }
+  window.google = { script: { get run() { return runner(); } } };
+})();
+</script>
+</head>
+<body>
+<nav aria-label="Seiten" id="nav"></nav>
+<main id="app" aria-busy="true"><span class="leer" style="position:absolute;left:-9999px">Zahlen werden geladen</span><div class="skelett" style="height:64px;max-width:320px"></div><div class="haupt abstand"><div class="skelett" style="height:300px"></div><div class="skelett" style="height:300px"></div></div><div class="skelett abstand" style="height:280px"></div></main>
+<div class="tip" id="tip" role="status"></div>
+<div id="funken" aria-hidden="true"></div>
+<div class="schleier" id="schleier" data-anim="blende" hidden></div>
+<ul class="auswahl" id="auswahl" role="listbox" tabindex="-1" aria-label="Kategorien" hidden></ul>
+<ul class="auswahl" id="mehr" aria-label="Weitere Seiten" hidden></ul>
+<div class="meldung" id="meldung" role="status" aria-live="polite" hidden></div>
+<div class="suche" id="suche" role="dialog" aria-modal="true" aria-label="Buchungen durchsuchen" hidden></div>
+<div class="sprache" id="sprache" role="dialog" aria-label="Sprachsteuerung" hidden></div>
+<script>
+{
+  const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+  const eur0 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const proz = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+  const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mName = (ym) => MONATE[+ym.slice(5, 7) - 1];
+  const mJahr = (ym) => mName(ym) + ' ' + ym.slice(0, 4);
+  const zeitraum = (ym) => { const [j, m] = ym.split('-').map(Number); return '1.–' + new Date(j, m, 0).getDate() + '. ' + MONATE[m - 1] + ' ' + j; };
+  const datumDe = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(0, 10).split('-').reverse().join('.') : esc(iso);
+  const minus = (x) => '−' + eur.format(Math.abs(x));
+  const zahl2 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Deutsche Eingabe lesen: „1.234,56“, „12,5“ oder „12.5“. Leer = 0, Unsinn = NaN.
+  const zahlDe = (t) => { let x = String(t ?? '').replace(/[\s€]/g, ''); if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.'); return x === '' ? 0 : Number(x); };
+  const plusMon = (iso, n) => { const [j, m, t] = iso.split('-').map(Number), d = new Date(Date.UTC(j, m - 1 + n, 1)), l = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(t, l)); return d.toISOString().slice(0, 10); };
+  const delta = (jetzt, vorher, text, mehrIstGut) => {
+    const d = jetzt - vorher, schlecht = mehrIstGut ? d < 0 : d > 0;
+    return '<span class="vergleich' + (schlecht && Math.abs(d) >= 1 ? ' minus' : '') + '">' + (d >= 0 ? '+' : '−') + eur.format(Math.abs(d)) + ' ' + text + '</span>';
+  };
+  const I = {
+    uebersicht: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/>',
+    vertraege: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+    fixkosten: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/>',
+    ausgaben: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    versicherungen: '<path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6z"/>',
+    arbeit: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/>',
+    sparen: '<path d="M4 13.5 10.5 7l3 3L20 3.5"/><path d="M15.5 3.5H20V8"/><path d="M4 20.5h16"/>',
+    pruefen: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/>',
+    einstellungen: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+    rechner: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7.5h8M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01M8.5 18.5h.01M12 18.5h.01M15.5 18.5h.01"/>',
+    links: '<path d="m14.5 6-6 6 6 6"/>', rechts: '<path d="m9.5 6 6 6-6 6"/>', hoch: '<path d="m6 14.5 6-6 6 6"/>', runter: '<path d="m6 9.5 6 6 6-6"/>', x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    stift: '<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/>',
+    suche: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
+    mikro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    mehr: '<circle cx="5.5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18.5" cy="12" r="1"/>'
+  };
+  const icon = (n) => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + I[n] + '</svg>';
+  // [id, Name] in der Standard-Reihenfolge: die ersten 4 stehen am Handy in der Leiste.
+  const SEITEN = [['uebersicht', 'Übersicht'], ['vertraege', 'Verträge'], ['ausgaben', 'Ausgaben'], ['pruefen', 'Prüfen'], ['fixkosten', 'Fixkosten'],
+    ['versicherungen', 'Versicherungen'], ['arbeit', 'Arbeit'], ['sparen', 'Sparen'], ['rechner', 'Rechner'], ['einstellungen', 'Einstellungen']];
+  const IDS = SEITEN.map((s) => s[0]);
+  // Eigene Reihenfolge (Einstellungen → Navigation). Die ersten 4 stehen am Handy in der Leiste, Einstellungen bleibt immer am Ende.
+  const reihe = () => { const r = (DS.reihenfolge || []).filter((id, i, a) => IDS.includes(id) && id !== 'einstellungen' && a.indexOf(id) === i);
+    return [...r, ...IDS.filter((id) => !r.includes(id))].map((id) => SEITEN.find((x) => x[0] === id)); };
+  const inLeiste = (id) => reihe().slice(0, 4).some((x) => x[0] === id);
+  let D = null, vFilter = 'aktiv', ringI = null, R = null, panel = '', bearbeitet = null, vStart = null;
+  // Sanft ein- und ausblenden (Master-Design 5.7). „geht“ spielt die Ausblendung, danach wird versteckt.
+  const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Touch-Geräte (Handy, Tablet): Änderungen sofort zeigen, ohne Überblenden. Manche Handy-Browser blitzen dabei kurz auf.
+  const touch = () => matchMedia('(pointer: coarse)').matches;
+  const WEICH = 'cubic-bezier(.2,.8,.2,1)';
+  const offen = (el) => !el.hidden && !el._zu;
+  // Aufgehen genau dort, wo geklickt wurde: das Element wird vom Auslöser aus aufgedeckt (Master-Design 5.7, R3).
+  function rahmen(el, von) {
+    if (el.dataset.anim === 'blende') return [{ opacity: 0 }, { opacity: 1 }];
+    if (!von || !von.isConnected) return [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }];
+    const r = el.getBoundingClientRect(), b = von.getBoundingClientRect(), k = (v, max) => Math.max(0, Math.min(max, v));
+    const t = k(b.top - r.top, r.height), l = k(b.left - r.left, r.width), u = k(r.bottom - b.bottom, r.height - t), re = k(r.right - b.right, r.width - l);
+    const rad = getComputedStyle(el).borderRadius || '0px';
+    el.style.transformOrigin = Math.round(b.left + b.width / 2 - r.left) + 'px ' + Math.round(b.top + b.height / 2 - r.top) + 'px';
+    return [{ clipPath: 'inset(' + t + 'px ' + re + 'px ' + u + 'px ' + l + 'px round ' + rad + ')', opacity: .3, transform: 'scale(.97)' },
+            { clipPath: 'inset(0px 0px 0px 0px round ' + rad + ')', opacity: 1, transform: 'none' }];
+  }
+  // Begrüßung beim Öffnen (Einstellungen → Bedienung). Wächst aus der Mitte, geht nach 2,4 s oder beim Tippen.
+  function begruessen() {
+    const g = GRUESSE.find((x) => x[0] && x[0] === DS.gruss);
+    if (!g) return;
+    document.querySelector('.gruss')?.remove();
+    const el = document.createElement('div');
+    el.className = 'gruss'; el.setAttribute('role', 'status');
+    el.innerHTML = '<div class="gruss-karte"><span class="gruss-ar" lang="ar" dir="rtl">' + g[2] + '</span><span class="gruss-text">' + esc(g[1]) + '</span></div>';
+    document.body.appendChild(el);
+    let weg = false;
+    const schliessen = () => {
+      if (weg) return; weg = true; document.removeEventListener('keydown', schliessen);
+      if (ruhig()) return el.remove();
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).finished.then(() => el.remove());
+      el.firstChild.animate([{ transform: 'none' }, { transform: 'scale(.96)' }], { duration: 240, fill: 'forwards' });
+    };
+    el.addEventListener('click', schliessen); document.addEventListener('keydown', schliessen);
+    setTimeout(schliessen, 2400);
+    if (!ruhig()) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+      el.firstChild.animate([{ transform: 'scale(.9) translateY(8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: stil()[4] + 120, easing: stil()[3] });
+    }
+  }
+  // Wellen vom Tippunkt (Stile Neon Wave und Wasser). Liegt in einer festen Ebene, überlebt also das Neuzeichnen.
+  document.addEventListener('pointerdown', (e) => {
+    if ((DS.stil !== 'welle' && DS.stil !== 'wasser') || ruhig()) return;
+    const el = e.target.closest('.knopf, .segment button, nav a, nav button, .kachel, .wahl-knopf, .vorschlag, .pfeil, #mehr a, .such-knopf');
+    if (!el || el.disabled) return;
+    const r = el.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2, box = document.createElement('span'), k = document.createElement('i');
+    box.className = 'welle-box';
+    Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: getComputedStyle(el).borderRadius });
+    Object.assign(k.style, { left: e.clientX - r.left - d / 2 + 'px', top: e.clientY - r.top - d / 2 + 'px', width: d + 'px', height: d + 'px' });
+    box.appendChild(k); document.getElementById('funken').appendChild(box);
+    k.animate([{ transform: 'scale(0)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: DS.stil === 'wasser' ? 700 : 520, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.then(() => box.remove(), () => box.remove());
+  }, true);
+
+  // Öffnen und Schließen sind unterbrechbar: ein Klick mittendrin dreht die laufende Bewegung um.
+  function auf(el, von) {
+    const a = el._anim;
+    if (a && el._zu && a.playState === 'running') { el._zu = false; a.onfinish = null; a.reverse(); return; }
+    a?.cancel(); el._zu = false; el.hidden = false;
+    if (von !== undefined) el._von = von;
+    if (!ruhig()) el._anim = el.animate(rahmen(el, el._von), { duration: stil()[4], easing: stil()[3] });
+  }
+  function zu(el) {
+    if (el.hidden || el._zu) return;
+    el._zu = true;
+    const fertig = () => { if (el._zu) { el._zu = false; el.hidden = true; } };
+    if (ruhig()) return fertig();
+    const a = el._anim;
+    if (a && a.playState === 'running') { a.onfinish = fertig; a.reverse(); return; }
+    el._anim = el.animate(rahmen(el, el._von).reverse(), { duration: 180, easing: 'cubic-bezier(.4,0,1,1)' });
+    el._anim.onfinish = fertig;
+  }
+  // Etwas klappt in der Seite auf (Tabelle, Bearbeiten): gleiche Bewegung, aus dem Knopf heraus.
+  const aufklappen = (el, von) => { if (el && von && !ruhig()) el.animate(rahmen(el, von), { duration: stil()[4] + 40, easing: stil()[3] }); };
+  // Kleiner Funken-Moment, wenn eine Aufgabe erledigt ist (R4, 360 ms)
+  function funken(von) {
+    if (ruhig() || !von?.isConnected) return;
+    const r = von.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, box = document.getElementById('funken');
+    for (let i = 0; i < 10; i++) {
+      const f = document.createElement('i'), w = i / 10 * Math.PI * 2 + Math.random() * .5, d = 22 + Math.random() * 18;
+      f.className = 'funke'; f.style.left = x + 'px'; f.style.top = y + 'px'; box.appendChild(f);
+      f.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + (Math.cos(w) * d).toFixed(1) + 'px,' + (Math.sin(w) * d).toFixed(1) + 'px) scale(.3)', opacity: 0 }], { duration: 360, easing: WEICH }).onfinish = () => f.remove();
+    }
+  }
+  // Zustandswechsel nach dem Neuzeichnen nachziehen, damit Schalter, Pfeile und Icons sichtbar umschalten statt zu springen.
+  let nachziehen = [], richtung = '';
+  const nachziehe = (sel, attr, alt) => nachziehen.push({ sel, attr, alt });
+  // Aussehen: lokal sofort, online zusätzlich in den Script Properties (gleich auf Handy und PC)
+  const DESIGN_STANDARD = { theme: '', kontrast: 'normal', schrift: 'normal', undo: 5, farben: {}, stil: 'ruhig', gruss: '' };
+  // Bewegungsstile: Kurve und Dauer für Öffnen und Markierungen, dazu passendes CSS unter html[data-stil=…]
+  const STILE = [
+    ['ruhig', 'Ruhig', 'Standard aus deinem Design-Skill', WEICH, 260],
+    ['glas', 'Liquid Glass', 'Gläserne Markierung, die beim Gleiten kurz dehnt', 'cubic-bezier(.25,.9,.25,1.05)', 380],
+    ['linse', 'Dark Neon Lens', 'Dunkle Linse mit Neonrand, aktives Symbol leicht vergrößert', WEICH, 280],
+    ['bounce', 'Bounce', 'Federt über das Ziel hinaus, Symbole hüpfen', 'cubic-bezier(.34,1.56,.64,1)', 420],
+    ['welle', 'Neon Wave', 'Leuchtende Linie, Neonring vom Tippunkt', WEICH, 300],
+    ['spot', 'Spotlight', 'Lichtkegel von oben auf das Aktive', WEICH, 300],
+    ['schwebend', 'Floating Button', 'Aktives schwebt über der Leiste', 'cubic-bezier(.2,1.2,.3,1)', 340],
+    ['wasser', 'Wasser', 'Weiche Welle breitet sich vom Tippunkt aus', 'cubic-bezier(.25,.9,.3,1)', 380]
+  ];
+  const stil = () => STILE.find((x) => x[0] === DS.stil) || STILE[0];
+  const GRUESSE = [['', 'Aus'], ['alhamdulillah', 'Alhamdulillah', 'الحمد لله'], ['bismillah', 'Bismillah', 'بسم الله'], ['salam', 'As-salāmu ʿalaikum', 'السلام عليكم'], ['hasbuna', 'Hasbunallahu wa niʿmal wakil', 'حسبنا الله ونعم الوكيل']];
+  let DS = (() => { try { return { ...DESIGN_STANDARD, theme: localStorage.getItem('fc-theme') || '', ...JSON.parse(localStorage.getItem('fc-design')) }; } catch (x) { return { ...DESIGN_STANDARD }; } })();
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => fcDesign(DS));
+  const app = document.getElementById('app'), tip = document.getElementById('tip');
+  const online = () => !!(window.google && google.script && google.script.run);
+
+  // ---------- Start, Navigation ----------
+  // Eigene App: einmal Adresse und Schlüssel eingeben, gespeichert nur auf diesem Gerät.
+  function appEinrichten(fehler) {
+    const c = window.FC_APP.lies();
+    app.removeAttribute('aria-busy');
+    document.getElementById('nav').style.visibility = 'hidden';
+    app.innerHTML = '<div class="seite"><header class="kopf"><div><h1>Verbinden</h1><p>Einmalig: Verbinde die App mit deinem Google Sheet. Beides bleibt nur auf diesem Gerät.</p></div></header>'
+      + karte('', '<form class="app-form" data-form="app" style="display:grid;gap:16px;max-width:560px">'
+      +   '<label class="feldgruppe"><span>Adresse der Web-App</span><input class="feld" name="url" type="url" required inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(c.url || '') + '"></label>'
+      +   '<label class="feldgruppe"><span>App-Schlüssel</span><input class="feld" name="schluessel" required autocomplete="off" spellcheck="false" placeholder="Einfacher: im Sheet Finanz-Cockpit › Handy verbinden"></label>'
+      +   (fehler ? '<p class="minus" role="alert">' + esc(fehler) + '</p>' : '')
+      +   '<div><button class="knopf primaer" type="submit">Verbinden</button></div></form>') + '</div>';
+    app.querySelector('[name=' + (c.url ? 'schluessel' : 'url') + ']').focus();
+  }
+  app.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-form=app]');
+    if (!f) return;
+    e.preventDefault();
+    const url = f.elements.url.value.trim(), schluessel = f.elements.schluessel.value.trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return appEinrichten('Die Adresse muss mit https://script.google.com/ beginnen.');
+    window.FC_APP.speichere({ url, schluessel });
+    f.querySelector('button').disabled = true; f.querySelector('button').textContent = 'Verbinde …';
+    laden();
+  });
+  function laden() {
+    if (window.FC_APP && !window.FC_APP.bereit()) return appEinrichten();
+    if (online()) {
+      google.script.run.withSuccessHandler(start).withFailureHandler((e) => {
+        if (window.FC_APP) return appEinrichten('Verbindung hat nicht geklappt: ' + e.message);
+        app.innerHTML = '<div class="karte"><span class="minus">Die Zahlen konnten nicht geladen werden: ' + esc(e.message) + '.</span> Seite neu laden oder im Sheet „Finanz-Cockpit › Jetzt einlesen“ ausführen.</div>';
+      }).getDashboardData();
+    } else start(window.BEISPIELDATEN);
+  }
+  function start(d) {
+    D = d;
+    document.getElementById('nav').style.visibility = '';
+    if (d.design) { DS = { ...DESIGN_STANDARD, ...d.design }; fcDesign(DS); try { localStorage.setItem('fc-design', JSON.stringify(DS)); } catch (x) {} }
+    app.removeAttribute('aria-busy');
+    navBauen();
+    window.addEventListener('hashchange', () => zeigen());
+    richtung = 'sanft'; zeigen();
+    document.fonts?.ready.then(() => pillen(true));
+    begruessen();
+  }
+  function navBauen() {
+    const R = reihe(), leiste = R.slice(0, 4).map((s) => s[0]);
+    const link = (s, extra) => '<a href="#' + s[0] + '" data-seite="' + s[0] + '"' + (extra || '') + '>' + icon(s[0]) + '<span class="nav-text">' + s[1] + '</span>' + (s[0] === 'pruefen' ? '<span class="zahl" hidden></span>' : '') + '</a>';
+    document.getElementById('nav').innerHTML = '<span class="nav-pille" aria-hidden="true"></span><div class="marke">Finanz-Cockpit</div>'
+      + R.map((s) => link(s, s[0] === 'einstellungen' ? ' class="nur-pc unten"' : leiste.includes(s[0]) ? '' : ' class="nur-pc"')).join('')
+      + '<button type="button" class="nur-handy" id="mehr-knopf" aria-haspopup="true" aria-expanded="false"><span class="ikon-paar">' + icon('mehr').replace('class="icon"', 'class="icon i1"') + icon('x').replace('class="icon"', 'class="icon i2"') + '</span><span class="nav-text">Mehr</span></button>';
+    document.getElementById('mehr').innerHTML = R.filter((s) => !leiste.includes(s[0])).map((s) => '<li>' + link(s) + '</li>').join('');
+    zahl();
+  }
+  function zahl() {
+    document.querySelectorAll('nav .zahl, #mehr .zahl').forEach((n) => { n.textContent = D.pruefen.length; n.hidden = !D.pruefen.length; });
+  }
+  // Weiche Übergänge: Zeilen gleiten an ihren neuen Platz, Markierungen wandern, der Rest blendet über.
+  let vtNr = 0, thema = false;
+  let aktVT = null;
+  function uebergang(art, fn) {
+    if (thema || !document.startViewTransition || ruhig() || (art !== 'seite' && touch())) { aktVT = null; fn(); return Promise.resolve(); }
+    const nr = ++vtNr, html = document.documentElement;
+    html.dataset.vt = art;
+    const t = aktVT = document.startViewTransition(fn);
+    t.ready.catch(() => {});
+    t.finished.catch(() => {}).finally(() => { if (vtNr === nr) delete html.dataset.vt; });
+    return t.updateCallbackDone.catch(() => {});
+  }
+  // Gibt ein Versprechen zurück, das erfüllt ist, sobald die neue Seite im DOM steht.
+  function zeigen(gleich) {
+    const s = IDS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'uebersicht';
+    if (!gleich) bearbeitet = null;
+    schliesse(false); mehrZu();
+    const art = richtung || (gleich ? 'sanft' : 'seite'), ziehen = nachziehen, klapp = aufklappNach;
+    richtung = ''; nachziehen = []; aufklappNach = null;
+    return uebergang(art, () => {
+      const hoeheVorher = document.documentElement.scrollHeight, yVorher = scrollY;
+      if (!gleich) app.style.minHeight = '';
+      document.querySelectorAll('nav [data-seite], #mehr [data-seite]').forEach((a) => a.dataset.seite === s ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+      const mk = document.getElementById('mehr-knopf');
+      if (inLeiste(s)) mk.removeAttribute('aria-current'); else mk.setAttribute('aria-current', 'page');
+      app.innerHTML = '<div class="seite">' + SEITE[s]() + '</div>';
+      app.querySelectorAll('[data-diagramm]').forEach((el) => DIAGRAMM[el.dataset.diagramm](el));
+      if (s === 'rechner') rechnerZahlen();
+      zaehle();
+      pillen();
+      // Seitenwechsel: keine Einzelnamen, damit die ganze Seite als eins gleitet. Namen erst danach, für Änderungen auf derselben Seite.
+      if (art === 'seite' && aktVT) { const t = aktVT; t.finished.catch(() => {}).finally(() => { if (location.hash.slice(1) === s || (s === 'uebersicht' && !IDS.includes(location.hash.slice(1)))) vtNamen(s); }); }
+      else vtNamen(s);
+      ziehen.forEach(({ sel, attr, alt }) => { const el = app.querySelector(sel); if (!el || ruhig()) return; const neuW = el.getAttribute(attr); el.setAttribute(attr, alt); el.offsetWidth; el.setAttribute(attr, neuW); });
+      if (klapp) aufklappen(app.querySelector(klapp[0]), app.querySelector(klapp[1]));
+      if (!gleich) window.scrollTo(0, 0);
+      else hoeheHalten(hoeheVorher, yVorher);
+    });
+  }
+  // Wird die Seite beim Zuklappen oder Entfernen kürzer, bleibt die Ansicht genau stehen: unten bleibt kurz leerer Platz,
+  // der verschwindet, sobald du nach oben scrollst. So springt nichts.
+  let hoeheNatur = 0;
+  function hoeheHalten(vorher, y) {
+    app.style.minHeight = '';
+    const jetzt = document.documentElement.scrollHeight;
+    if (jetzt < vorher && y + innerHeight > jetzt) { hoeheNatur = jetzt; app.style.minHeight = app.offsetHeight + Math.min(vorher - jetzt, y + innerHeight - jetzt) + 'px'; }
+    if (scrollY !== y) window.scrollTo(0, y);
+  }
+  addEventListener('scroll', () => { if (app.style.minHeight && scrollY + innerHeight <= hoeheNatur + 1) app.style.minHeight = ''; }, { passive: true });
+  let aufklappNach = null;
+  // Markierung hinter dem aktiven Segment und der aktiven Seite
+  // Sie gleitet vom alten zum neuen Platz (FLIP), auch wenn die Seite neu gezeichnet wurde.
+  const pillenPlatz = new Map();
+  function pillen(ohneBewegung) {
+    const setz = (key, p, el, form) => {
+      if (!p) return;
+      if (!el || !el.offsetWidth) { p.style.opacity = 0; pillenPlatz.delete(key); return; }
+      const r = form ? form(el) : [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight], alt = pillenPlatz.get(key);
+      Object.assign(p.style, { opacity: 1, left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px' });
+      pillenPlatz.set(key, r);
+      if (alt && !ohneBewegung && !ruhig() && alt.join() !== r.join()) {
+        const k = [{ transform: 'translate(' + (alt[0] - r[0]) + 'px,' + (alt[1] - r[1]) + 'px)', width: alt[2] + 'px', height: alt[3] + 'px' },
+          { transform: 'none', width: r[2] + 'px', height: r[3] + 'px' }];
+        // Liquid Glass: in der Mitte der Strecke dehnt sich die Markierung wie ein Tropfen
+        if (DS.stil === 'glas') k.splice(1, 0, { offset: .45, transform: 'translate(' + Math.min(alt[0] - r[0], 0) / 2 + 'px,' + (alt[1] - r[1]) / 2 + 'px)', width: Math.max(alt[2], r[2]) + Math.abs(alt[0] - r[0]) * .5 + 'px', height: Math.max(alt[3], r[3]) * .9 + 'px' });
+        p.animate(k, { duration: stil()[4], easing: stil()[3] });
+      }
+    };
+    const s = location.hash.slice(1);
+    app.querySelectorAll('.segment').forEach((g) => { const b = g.querySelector('button[data-aktion]');
+      if (b) setz(s + [b.dataset.aktion, b.dataset.feld, b.dataset.kat, b.dataset.zeile, b.dataset.id].join('-'), g.querySelector('.pille'), g.querySelector('[aria-pressed=true]')); });
+    const nav = document.getElementById('nav'), a = [...nav.querySelectorAll('[aria-current=page]')].find((x) => x.offsetWidth);
+    setz('nav', nav.querySelector('.nav-pille'), a, matchMedia('(min-width: 960px)').matches ? null
+      : DS.stil === 'schwebend' ? (el) => [el.offsetLeft + el.offsetWidth / 2 - 24, el.offsetTop - 12, 48, 48]
+      : (el) => [el.offsetLeft + el.offsetWidth / 2 - 30, el.offsetTop + (el.offsetHeight - 40) / 2, 60, 40]);
+  }
+  // Namen für die Übergänge: gleiche Zeile vorher und nachher = gleicher Name
+  function vtNamen(s) {
+    const vergeben = new Set();
+    const setze = (el, key) => {
+      const name = 'vt-' + s + '-' + String(key).replace(/[^A-Za-z0-9_-]/g, '_');
+      if (key === 'ring' && el) { el.style.viewTransitionName = name; return; }
+      if (!el || vergeben.has(name) || vergeben.size >= 80) return;
+      vergeben.add(name); el.style.viewTransitionName = name;
+    };
+    setze(app.querySelector('.ring-karte'), 'ring');
+    app.querySelectorAll('tbody > tr, ul > li').forEach((r) => {
+      const k = r.dataset.id ?? r.querySelector('[data-zeile]')?.dataset.zeile ?? r.querySelector('[data-id]')?.dataset.id ?? (r.matches('[data-box][data-titel]') ? r.dataset.titel : null);
+      if (k != null) setze(r, (r.classList.contains('edit-zeile') ? 'e' : 'r') + k);
+    });
+  }
+  const neu = (d) => { D = d; zahl(); zeigen(true); };
+
+  // ---------- Bausteine ----------
+  const kopf = (titel, unter) => '<header class="kopf"><div><h1>' + titel + '</h1><p>' + unter + '</p></div><div class="kopf-knoepfe"><button type="button" class="such-knopf mikro-knopf" data-sprache data-label="Sprachbefehl" aria-label="Sprachbefehl: sprechen oder tippen">' + icon('mikro') + '</button><button type="button" class="such-knopf" data-suche aria-label="Buchungen durchsuchen" aria-keyshortcuts="/">' + icon('suche') + '<span class="text">Suchen</span><kbd>/</kbd></button></div></header>';
+  const zaehlZahl = (key, wert) => '<span data-zaehl="' + wert + '" data-key="' + key + '">' + eur.format(wert) + '</span>';
+  const karte = (titel, inhalt, extra) => '<section class="karte' + (extra || '') + '">' + (titel ? '<h2>' + titel + '</h2>' : '') + inhalt + '</section>';
+  const leer = (t) => '<p class="leer">' + t + '</p>';
+  const balken = (liste) => {
+    if (!liste.length) return leer('Noch keine Daten.');
+    const max = liste[0].betrag || 1;
+    return '<ul class="balken">' + liste.map((x) => '<li><span>' + esc(x.name) + '</span><span class="wert">' + eur.format(x.betrag) + '</span><span class="spur"><i style="width:' + (x.betrag / max * 100).toFixed(1) + '%"></i></span></li>').join('') + '</ul>';
+  };
+  const preisBadge = (v) => v.aenderungPct > 0 ? ' <span class="badge minus">+' + proz.format(v.aenderungPct) + ' %</span>' : v.aenderungPct < 0 ? ' <span class="badge plus">−' + proz.format(-v.aenderungPct) + ' %</span>' : '';
+  const aktive = () => D.vertraege.filter((v) => v.status !== 'gekündigt');
+  const statusBadge = (v) => /erkannt/.test(v.status) ? '<span class="badge warn">bitte bestätigen</span>' : v.status === 'gekündigt' ? '<span class="badge">gekündigt</span>' : '';
+  const kuend = (v) => /^\d{4}-/.test(v.kuendigung) ? datumDe(v.kuendigung) : '<span class="vergleich">unbekannt</span>';
+  const seg = (aktion, werte, aktiv, extra) => '<div class="segment" role="group"><span class="pille" aria-hidden="true"></span>' + werte.map(([w, t]) => '<button type="button" data-aktion="' + aktion + '" data-wert="' + esc(w) + '"' + (extra || '') + ' aria-pressed="' + (String(w) === String(aktiv)) + '">' + t + '</button>').join('') + '</div>';
+  const wahlKnopf = (wert, wer) => '<button type="button" class="wahl-knopf' + (wert ? ' gewaehlt' : '') + '" aria-haspopup="listbox" aria-expanded="false" aria-label="Kategorie für ' + esc(wer) + ' wählen">' + esc(wert || 'Kategorie wählen') + '</button>';
+  const btn = (aktion, text, extra) => '<button type="button" class="knopf' + (/leise/.test(extra || '') ? ' leise' : '') + '" data-aktion="' + aktion + '"' + (extra || '').replace('leise', '') + '>' + text + '</button>';
+  const monateSeit = (iso) => { if (!iso) return 0; const [j, m] = iso.split('-').map(Number), h = D.stand.split('-').map(Number); return (h[0] - j) * 12 + h[1] - m; };
+
+  // ---------- Seiten ----------
+  const SEITE = {
+    uebersicht() {
+      const m = D.letzterMonat, v = D.vormonat, rest = m.einnahmen - m.fix - m.variabel, restV = v.einnahmen - v.fix - v.variabel;
+      const offen = D.pruefen.length;
+      return kopf('Übersicht', zeitraum(m.monat))
+        + '<div class="haupt">'
+        +   '<section class="karte"><div class="label">Übrig im ' + mName(m.monat) + '</div><div class="gross' + (rest < 0 ? ' minus' : '') + '">' + zaehlZahl('rest', rest) + '</div>' + delta(rest, restV, 'ggü. ' + mName(v.monat), true)
+        +     '<dl class="aufteilung"><div><dt>Einkommen</dt><dd class="plus">' + eur.format(m.einnahmen) + '</dd></div><div><dt>Fixkosten</dt><dd class="minus">' + minus(m.fix) + '</dd></div><div><dt>Variable Ausgaben</dt><dd class="warn">' + minus(m.variabel) + '</dd></div></dl>'
+        +     spark(D.verlauf.map((x) => x.einnahmen - x.fix - x.variabel)) + '<div class="label">Übrig pro Monat, letzte 12 Monate</div></section>'
+        +   '<div class="stapel kpis">'
+        +     '<a class="karte" href="#arbeit"><span class="label">Nettogehalt<span class="weg"> im Durchschnitt</span></span><span class="mittel">' + zaehlZahl('netto', D.nettoSchnitt) + '</span><span class="neben"><span class="weg">letzte 12 Monate, laut Kontoeingang</span><span class="nur-mobil">Schnitt 12 Monate</span></span></a>'
+        +     '<a class="karte" href="#vertraege"><span class="label">Verträge pro Monat<span class="weg"> im Durchschnitt</span></span><span class="mittel">' + zaehlZahl('fix', D.fixMonat) + '</span><span class="neben">' + aktive().length + ' aktive Verträge</span></a>'
+        +     '<a class="karte breit" href="#pruefen"><span class="label">Bitte prüfen</span><span class="mittel">' + (offen ? offen + ' offen' : 'Alles erledigt') + '</span></a>'
+        +   '</div>'
+        + '</div>'
+        + '<section class="karte abstand"><div class="karte-kopf"><h2>Wohin ging dein Einkommen</h2>' + monatWahl() + '</div>' + ringKarte(D.verlauf[ringIndex()]) + '</section>'
+        + karte(verlaufTitel(verlaufReihe())[0], '<p class="leer verlauf-bereich" style="margin:-8px 0 12px">' + verlaufTitel(verlaufReihe())[1] + '</p><div class="diagramm" data-diagramm="verlauf"></div>'
+        +   '<div class="legende" style="margin-top:12px"><span style="--c:var(--rot)">Fixkosten</span><span style="--c:var(--orange)">Variable Ausgaben</span><span style="--c:var(--akzent)">Geplant</span><span class="linie" style="--c:var(--blau)">Einkommen</span><span style="--c:color-mix(in srgb, var(--rot) 45%, transparent)">blass = erwartet</span></div>'
+        +   '<div class="kacheln">' + [['tabelle', 'Als Tabelle zeigen', 'Als Tabelle'], ['erwartet', 'Nächste erwartete Zahlungen', 'Demnächst']].map(([w, t, k]) => '<button type="button" class="kachel" data-aktion="panel" data-wert="' + w + '" aria-expanded="' + (panel === w) + '"><span class="weg">' + t + '</span><span class="nur-mobil">' + k + '</span>' + icon('rechts') + '</button>').join('') + '</div>'
+        +   (panel === 'tabelle' ? '<div class="aufgeklappt tab-scroll"><table><thead><tr><th>Monat</th><th class="r weg">Einkommen</th><th class="r weg">Fixkosten</th><th class="r weg">Variabel</th><th class="r">Übrig</th></tr></thead><tbody>'
+        +     D.verlauf.map((x) => { const r = x.einnahmen - x.fix - x.variabel; return '<tr><td>' + mJahr(x.monat) + '<span class="neben nur-mobil">Einkommen ' + eur.format(x.einnahmen) + '</span></td><td class="r plus weg">' + eur.format(x.einnahmen) + '</td><td class="r minus weg">' + minus(x.fix) + '</td><td class="r warn weg">' + minus(x.variabel) + '</td><td class="r ' + (r < 0 ? 'minus' : 'plus') + '"><b>' + eur.format(r) + '</b><span class="neben nur-mobil">Ausgaben ' + minus(x.fix + x.variabel) + '</span></td></tr>'; }).join('')
+        +     '</tbody></table></div>'
+        :   panel === 'erwartet' ? '<div class="aufgeklappt">' + erwartetListe() + '</div>' : ''), ' abstand');
+    },
+
+    vertraege() {
+      const filter = { alle: () => true, aktiv: (v) => v.status !== 'gekündigt', offen: (v) => /erkannt/.test(v.status), gekuendigt: (v) => v.status === 'gekündigt' };
+      const namen = [['aktiv', 'Aktiv'], ['offen', 'Zu bestätigen'], ['gekuendigt', 'Gekündigt'], ['alle', 'Alle']];
+      const liste = D.vertraege.filter(filter[vFilter]);
+      const summe = liste.filter(filter.aktiv).reduce((s, v) => s + v.proMonat, 0);
+      let inhalt;
+      if (vFilter === 'offen') {
+        inhalt = karte('', liste.length ? '<p class="leer" style="margin:0 0 16px">Wähle die passende Kategorie und drück auf „Bestätigen“. Bestätigte Verträge verschwinden aus dieser Liste.</p><ul class="zeilen zuordnen">'
+          + liste.map((v) => { const k = v.kategorie !== 'Unkategorisiert' ? v.kategorie : '';
+              return '<li data-box data-titel="' + esc(v.anbieter) + '" data-wert="' + esc(k) + '"><div><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + esc(v.intervall) + (/Sammelbuchung/.test(v.hinweis) ? ', Sammelbuchung: kann mehrere Abos enthalten' : '') + '</span></div>'
+                + '<span class="r stark">' + eur.format(v.betrag) + '</span>'
+                + '<div class="aktion">' + wahlKnopf(k, v.anbieter) + '<button type="button" class="knopf" data-aktion="bestaetigen" data-zeile="' + v.zeile + '"' + (k ? '' : ' disabled') + '>Bestätigen</button></div></li>'; }).join('') + '</ul>'
+          : leer('Alle erkannten Verträge sind bestätigt.'));
+      } else if (vFilter === 'gekuendigt') {
+        const aktiv = D.vertraege.filter(filter.aktiv);
+        inhalt = karte('Kündigung eintragen', '<p class="leer" style="margin:-8px 0 16px">Du hast einen Vertrag gekündigt? Wähle ihn aus. Er zählt dann nicht mehr zu deinen Fixkosten.</p>'
+          + '<div data-box style="display:flex;gap:8px;max-width:440px">' + '<button type="button" class="wahl-knopf" data-art="vertrag" aria-haspopup="listbox" aria-expanded="false"' + (aktiv.length ? '' : ' disabled') + '>Vertrag wählen</button><button type="button" class="knopf" data-aktion="kuendigen" disabled>Als gekündigt eintragen</button></div>')
+          + karte('Gekündigte Verträge', liste.length ? '<ul class="zeilen">' + liste.map((v) => '<li><div><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + esc(v.kategorie) + ', zuletzt ' + eur.format(v.betrag) + ' ' + esc(v.intervall) + '</span></div>'
+            + '<button type="button" class="knopf leise" data-aktion="status" data-wert="bestätigt" data-zeile="' + v.zeile + '">Doch nicht gekündigt</button></li>').join('') + '</ul>'
+            : leer('Noch nichts als gekündigt eingetragen.'), ' abstand');
+      } else {
+        inhalt = karte('', liste.length ? '<div class="tab-scroll"><table><thead><tr><th>Anbieter</th><th class="weg">Intervall</th><th class="r weg">Betrag</th><th class="r">pro Monat</th><th class="r weg">nächste Abbuchung</th><th class="r weg">Kündigung bis</th><th><span style="position:absolute;left:-9999px">Bearbeiten</span></th></tr></thead><tbody>'
+          +   liste.map((v) => trAuf(v) + '<td><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + esc(v.kategorie) + ' ' + statusBadge(v) + preisBadge(v) + '</span>' + handyTermine(v, true) + '</td>'
+          +     '<td class="weg">' + esc(v.intervall) + '</td><td class="r weg">' + eur.format(v.betrag) + '</td>'
+          +     '<td class="r"><span class="stark">' + eur.format(v.proMonat) + '</span><span class="neben weg">' + eur.format(v.proJahr) + ' / Jahr</span></td>'
+          +     '<td class="r weg">' + datumDe(v.naechste) + '</td><td class="r weg">' + kuend(v) + '</td>' + stiftZelle(v) + '</tr>' + editZeile(v)).join('')
+          +   '</tbody>' + (summe ? '<tfoot><tr><td>Summe aktiv</td><td class="weg"></td><td class="weg"></td><td class="r">' + eur.format(summe) + '</td><td class="weg"></td><td class="weg"></td><td></td></tr></tfoot>' : '') + '</table></div>'
+          : leer('Keine Verträge in dieser Auswahl.'))
+          + '<p class="leer abstand">Tipp auf den Stift: Die Zeile klappt auf und du trägst Vertragsbeginn, Mindestlaufzeit und Kündigungsfrist ein, oder direkt das Datum „Kündigung bis“, wenn du es kennst. Kein automatischer Lauf überschreibt deine Angaben.</p>';
+      }
+      return kopf('Verträge', aktive().length + ' aktive Verträge, ' + eur.format(D.fixMonat) + ' pro Monat im Durchschnitt')
+        + '<div class="chips">' + seg('filter', namen.map(([w, t]) => [w, (w === 'offen' ? '<span class="weg">Zu bestätigen</span><span class="nur-mobil">Offen</span>' : t) + ' <span class="anzahl">' + D.vertraege.filter(filter[w]).length + '</span>']), vFilter) + '</div>' + inhalt;
+    },
+
+    fixkosten() {
+      return kopf('Fixkosten', 'Alle aktiven Verträge, umgerechnet auf einen Monat')
+        + '<div class="raster zwei"><div class="raster">'
+        +   karte('', '<div class="label">Verträge pro Monat im Durchschnitt</div><div class="gross">' + zaehlZahl('fix', D.fixMonat) + '</div><span class="vergleich">' + eur.format(D.fixJahr) + ' pro Jahr</span>')
+        +   karte('Preisänderungen', preiserhoehungen())
+        + '</div>' + karte('Nach Kategorie', balken(D.fixNachKategorie.map((k) => ({ name: k.kategorie, betrag: k.betrag })))) + '</div>'
+        + karte('Größte Kostenpunkte', D.top5.length ? '<table><tbody>' + D.top5.map((v) => '<tr><td><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + esc(v.kategorie) + ', ' + esc(v.intervall) + '</span></td><td class="r stark">' + eur.format(v.proMonat) + '</td></tr>').join('') + '</tbody></table><p class="leer abstand"><a href="#vertraege">Alle Verträge ansehen</a></p>' : leer('Noch keine Verträge erkannt.'), ' abstand');
+    },
+
+    ausgaben() {
+      const m = D.letzterMonat, v = D.vormonat, sum = m.fix + m.variabel;
+      return kopf('Ausgaben', zeitraum(m.monat))
+        + '<div class="raster zwei">'
+        +   karte('', '<div class="label">Ausgaben im ' + mName(m.monat) + '</div><div class="gross">' + zaehlZahl('ausgaben', sum) + '</div>' + delta(sum, v.fix + v.variabel, 'ggü. ' + mName(v.monat), false)
+        +     '<div class="split" role="img" aria-label="Fixkosten ' + eur.format(m.fix) + ', variabel ' + eur.format(m.variabel) + '"><i style="flex:' + Math.max(m.fix, 0) + ';background:var(--rot)"></i><i style="flex:' + Math.max(m.variabel, 0) + ';background:var(--orange)"></i></div>'
+        +     '<div class="legende"><span style="--c:var(--rot)">Fix ' + eur.format(m.fix) + '</span><span style="--c:var(--orange)">Variabel ' + eur.format(m.variabel) + '</span></div>')
+        +   karte('Größte Empfänger, variabel', D.groessteEmpfaenger.length ? '<table><tbody>' + D.groessteEmpfaenger.map((e) => '<tr><td>' + esc(e.name) + '</td><td class="r stark">' + eur.format(e.betrag) + '</td></tr>').join('') + '</tbody></table>' : leer('Keine variablen Ausgaben.'))
+        + '</div>' + karte('Nach Kategorie', balken(D.ausgabenNachKategorie), ' abstand')
+        + karte('Geplante Ausgaben', geplant(), ' abstand');
+    },
+
+    versicherungen() {
+      const vs = D.vertraege.filter((v) => v.kategorie === 'Versicherungen'), aktiv = vs.filter((v) => v.status !== 'gekündigt');
+      const monat = aktiv.reduce((s, v) => s + v.proMonat, 0);
+      return kopf('Versicherungen', aktiv.length + (aktiv.length === 1 ? ' aktive Versicherung' : ' aktive Versicherungen'))
+        + '<div class="raster zwei">'
+        +   karte('', '<div class="label">Versicherungen pro Monat im Durchschnitt</div><div class="gross">' + zaehlZahl('vers', monat) + '</div><span class="vergleich">' + eur.format(monat * 12) + ' pro Jahr</span>')
+        +   karte('Gut zu wissen', '<p class="leer">Für Versicherungen gilt die monatliche Kündbarkeit nach der Mindestlaufzeit nicht. Maßgeblich ist, was in deinem Vertrag steht. Tipp unten auf den Stift neben einer Versicherung und trag Beginn, Mindestlaufzeit und Frist ein, oder direkt „Kündigung bis“.</p>')
+        + '</div>'
+        + karte('Deine Versicherungen', vs.length ? '<div class="tab-scroll"><table><thead><tr><th>Versicherung</th><th class="weg">Intervall</th><th class="r weg">Beitrag</th><th class="r">pro Monat</th><th class="r weg">nächste Abbuchung</th><th class="r weg">Kündigung bis</th><th><span style="position:absolute;left:-9999px">Bearbeiten</span></th></tr></thead><tbody>'
+        +   vs.map((v) => trAuf(v) + '<td><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + statusBadge(v) + (v.vergleich ? ' <span class="badge plus">Vergleich lohnt sich</span>' : '') + preisBadge(v) + '</span>' + handyTermine(v, false) + '</td>'
+        +     '<td class="weg">' + esc(v.intervall) + '</td><td class="r weg">' + eur.format(v.betrag) + '</td><td class="r"><span class="stark">' + eur.format(v.proMonat) + '</span></td><td class="r weg">' + datumDe(v.naechste) + '</td><td class="r weg">' + kuend(v) + '</td>' + stiftZelle(v) + '</tr>' + editZeile(v)).join('')
+        +   '</tbody></table></div>' : leer('Noch keine Versicherung erkannt. Ordne Versicherungs-Lastschriften auf der Seite „Prüfen“ der Kategorie „Versicherungen“ zu.'), ' abstand');
+    },
+
+    arbeit() {
+      const reihe = D.verlauf, letzter = reihe[reihe.length - 1], L = D.lohn || [];
+      const jahr = D.stand.slice(0, 4), lJahr = L.filter((l) => l.monat.slice(0, 4) === jahr);
+      const sonder = lJahr.flatMap((l) => l.sonderzahlungen.map((s) => ({ ...s, monat: l.monat })));
+      const sonderSumme = sonder.reduce((s, x) => s + x.betrag, 0);
+      let html = kopf('Arbeit', 'Gehalt und Abrechnungen')
+        + '<div class="haupt">'
+        +   karte('', '<div class="label">Nettogehalt im Durchschnitt</div><div class="gross">' + eur.format(D.nettoSchnitt) + '</div>'
+        +     '<span class="vergleich">' + mName(letzter.monat) + ': ' + eur.format(letzter.einnahmen) + '</span> ' + delta(letzter.einnahmen, D.nettoSchnitt, 'ggü. Durchschnitt', true)
+        +     '<div class="diagramm abstand" data-diagramm="gehalt"></div>')
+        +   '<div class="stapel kpis">'
+        +     karte('', '<span class="label">Netto ' + jahr + ' bisher</span><span class="mittel">' + eur.format(D.nettoJahr) + '</span><span class="neben">laut Kontoeingang</span>')
+        +     karte('', '<span class="label">Sonderzahlungen ' + jahr + '</span><span class="mittel">' + (L.length ? eur.format(sonderSumme) : 'ab Phase 2') + '</span><span class="neben">' + (L.length ? sonder.length + ' Zahlungen, brutto' : 'aus deinen Lohnabrechnungen') + '</span>')
+        +   '</div>'
+        + '</div>';
+      if (!L.length) return html + karte('Aus deinen Lohnabrechnungen', leer('Kommt mit Phase 2: Dann lese ich deine Abrechnungen aus Google Drive und zeige hier Grundlohn, Zuschläge, Überstunden, T-ZUG, Urlaubs- und Weihnachtsgeld getrennt, dazu Steuern und Abgaben.'), ' abstand');
+      const l = L[L.length - 1];
+      html += '<div class="raster zwei abstand">'
+        + karte('Abrechnung ' + mJahr(l.monat), '<dl class="aufteilung" style="margin-top:0">'
+        +   '<div><dt>Grundlohn</dt><dd>' + eur.format(l.grundlohn) + '</dd></div>'
+        +   l.zuschlaege.map((z) => '<div><dt>' + esc(z.name) + '</dt><dd>' + eur.format(z.betrag) + '</dd></div>').join('')
+        +   l.sonderzahlungen.map((z) => '<div><dt>' + esc(z.name) + ' <span class="badge plus">Sonderzahlung</span></dt><dd>' + eur.format(z.betrag) + '</dd></div>').join('')
+        +   '<div class="summe"><dt class="stark">Brutto</dt><dd>' + eur.format(l.brutto) + '</dd></div>'
+        +   '<div><dt>Steuern</dt><dd class="minus">' + minus(l.steuern) + '</dd></div><div><dt>Sozialabgaben</dt><dd class="minus">' + minus(l.sozial) + '</dd></div>'
+        +   '<div class="summe"><dt class="stark">Netto</dt><dd class="plus">' + eur.format(l.netto) + '</dd></div></dl>')
+        + karte('Sonderzahlungen ' + jahr, sonder.length ? '<table><tbody>' + sonder.map((s) => '<tr><td><span class="stark">' + esc(s.name) + '</span><span class="neben">' + mJahr(s.monat) + '</span></td><td class="r plus">' + eur.format(s.betrag) + '</td></tr>').join('') + '</tbody><tfoot><tr><td>Summe brutto</td><td class="r">' + eur.format(sonderSumme) + '</td></tr></tfoot></table>' : leer('In diesem Jahr noch keine Sonderzahlung.'))
+        + '</div>'
+        + karte('Alle Abrechnungen', '<div class="tab-scroll"><table><thead><tr><th>Monat</th><th class="r weg">Grundlohn</th><th class="r weg">Zuschläge</th><th class="r weg">Überstd.</th><th class="r">Sonder</th><th class="r weg">Brutto</th><th class="r">Netto</th></tr></thead><tbody>'
+        +   L.concat((D.fehlendeAbrechnungen || []).map((m) => ({ monat: m, fehlt: true }))).sort((a, b) => (a.monat < b.monat ? 1 : -1)).map((x) => {
+              if (x.fehlt) return '<tr><td>' + mJahr(x.monat) + '<a class="fehlt" href="#pruefen"><span class="ausruf" aria-hidden="true">!</span>fehlt, prüfen</a></td>' + '<td class="r weg vergleich">–</td>'.repeat(3) + '<td class="r vergleich">–</td><td class="r weg vergleich">–</td><td class="r vergleich">–</td></tr>';
+              const z = x.zuschlaege.reduce((s, y) => s + y.betrag, 0), so = x.sonderzahlungen.reduce((s, y) => s + y.betrag, 0);
+              return '<tr><td>' + mJahr(x.monat) + '</td><td class="r weg">' + eur.format(x.grundlohn) + '</td><td class="r weg">' + eur.format(z) + '</td><td class="r weg">' + (x.ueberstunden ? proz.format(x.ueberstunden) + ' h' : '–') + '</td><td class="r' + (so ? ' plus' : '') + '">' + (so ? eur.format(so) : '–') + '</td><td class="r weg">' + eur.format(x.brutto) + '</td><td class="r stark">' + eur.format(x.netto) + '</td></tr>'; }).join('')
+        +   '</tbody></table></div>', ' abstand');
+      return html;
+    },
+
+    sparen() {
+      const a = aktive(), weg = a.filter((v) => v.bewertung === 'unwichtig' && v.kuendbar);
+      const sWeg = weg.reduce((s, v) => s + v.proMonat, 0), vergleich = a.filter((v) => v.vergleich);
+      const schalter = (v) => '<button type="button" class="schalter" role="switch" aria-checked="' + v.kuendbar + '" data-aktion="kuendbar" data-zeile="' + v.zeile + '" aria-label="' + esc(v.anbieter) + ' kündbar"><i></i>' + (v.kuendbar ? 'kündbar' : 'unkündbar') + '</button>';
+      return kopf('Sparen', 'Bewerte deine Verträge. Was unwichtig und kündbar ist, rechne ich hier zusammen.')
+        + '<div class="haupt">'
+        +   karte('', '<div class="label">Ersparnis, wenn du kündigst</div><div class="gross' + (sWeg ? ' plus' : '') + '" data-zaehl="' + sWeg + '" data-key="sparen">' + eur.format(sWeg) + '</div><span class="vergleich">pro Monat, ' + eur.format(sWeg * 12) + ' pro Jahr, ' + weg.length + (weg.length === 1 ? ' Vertrag' : ' Verträge') + ' unwichtig und kündbar</span>'
+        +     '<dl class="aufteilung"><div><dt>Unkündbar</dt><dd>' + a.filter((v) => !v.kuendbar).length + '</dd></div><div><dt>Noch nicht bewertet</dt><dd>' + a.filter((v) => v.kuendbar && !v.bewertung).length + '</dd></div></dl>')
+        +   '<div class="stapel">' + karte('Preisänderungen', preiserhoehungen()) + '</div>'
+        + '</div>'
+        + karte('Vergleich lohnt sich', vergleich.length ? '<p class="leer" style="margin:-8px 0 16px">Strom, Gas, Internet, Handy und Versicherungen, die länger als 12 Monate laufen. Ein Anbieterwechsel ist hier oft günstiger.</p><table><tbody>' + vergleich.map((v) => '<tr><td><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + esc(v.kategorie) + ', seit ' + monateSeit(v.seit) + ' Monaten</span></td><td class="r"><span class="stark">' + eur.format(v.proMonat) + '</span><span class="neben">Kündigung bis ' + kuend(v) + '</span></td></tr>').join('') + '</tbody></table>' : leer('Gerade nichts. Sobald ein solcher Vertrag länger als 12 Monate läuft, steht er hier.'), ' abstand')
+        + karte('Deine Verträge bewerten', a.length ? '<p class="leer" style="margin:-8px 0 16px">Schalter aus heißt unkündbar, zum Beispiel Miete oder Pflichtversicherungen. Solche Verträge werden ausgegraut.</p><ul class="zeilen bewerten">' + a.map((v) => '<li' + (v.kuendbar ? '' : ' class="gedimmt"') + '><div><span class="stark">' + esc(v.anbieter) + '</span><span class="neben">' + esc(v.kategorie) + ', Kündigung bis ' + kuend(v) + '</span></div>'
+        +   '<span class="r stark">' + eur.format(v.proMonat) + ' / Monat</span>'
+        +   '<div class="aktion">' + seg('bewerten', [['wichtig', 'Wichtig'], ['unwichtig', 'Unwichtig']], v.bewertung, ' data-zeile="' + v.zeile + '"' + (v.kuendbar ? '' : ' disabled')) + schalter(v) + '</div></li>').join('') + '</ul>'
+        :  leer('Noch keine aktiven Verträge.'), ' abstand');
+    },
+
+    rechner() {
+      R = R || startRechner();
+      const schnitt = D.verlauf.length ? D.verlauf.reduce((s, m) => s + m.einnahmen - m.fix - m.variabel, 0) / D.verlauf.length : 0;
+      return kopf('Rechner', 'Was würde es kosten, allein zu wohnen? Ändere die Beträge, alles wird automatisch gespeichert.')
+        + '<div class="haupt" id="rechner">'
+        +   karte('Pro Monat', '<div class="posten" style="margin-bottom:16px"><div><span class="stark">Nettogehalt</span><input class="feld r" inputmode="decimal" data-r="einkommen" value="' + zahl2.format(R.einkommen) + '" aria-label="Nettogehalt pro Monat"><span></span></div></div>'
+        +     '<div class="label" style="margin-bottom:8px">Kosten</div><ul class="posten">' + R.posten.map((p) => '<li data-id="r' + postenId(p) + '"><input class="feld" data-r="name" maxlength="60" value="' + esc(p.name) + '" placeholder="Wofür?" aria-label="Bezeichnung"><input class="feld r" inputmode="decimal" data-r="betrag" value="' + (p.betrag ? zahl2.format(p.betrag) : '') + '" placeholder="0,00" aria-label="Betrag pro Monat für ' + esc(p.name) + '"><button type="button" class="x" data-aktion="r-weg" data-label="Entfernen" aria-label="' + esc(p.name || 'Posten') + ' entfernen">' + icon('x') + '</button></li>').join('') + '</ul>'
+        +     '<div class="abstand" style="display:flex;gap:8px;align-items:center"><button type="button" class="knopf" data-aktion="r-neu">Posten hinzufügen</button><span class="klein" id="r-status"></span></div>')
+        +   '<div class="stapel" style="align-content:start">' + karte('', '<div class="label">Übrig pro Monat</div><div class="gross kompakt" id="r-rest"></div>'
+        +     '<div class="split" id="r-split"></div><dl class="aufteilung" style="margin-top:8px"><div><dt>Nettogehalt</dt><dd class="plus" id="r-ein"></dd></div><div><dt>Kosten</dt><dd class="minus" id="r-kost"></dd></div></dl>'
+        +     '<p class="neben abstand">Heute bleiben dir im Schnitt ' + eur.format(schnitt) + ' pro Monat (letzte 12 Monate).</p>') + '</div>'
+        + '</div>';
+    },
+
+    pruefen() {
+      const e = D.einstellungen || {}, RANG = { lauf: 0, bank: 0, datei: 1, bankleer: 2, konto: 2, abrechnung: 3, zeitnachweis: 4, vertrag: 5, kategorie: 6 };
+      const P = D.pruefen.slice().sort((a, b) => (RANG[a.typ] ?? 9) - (RANG[b.typ] ?? 9));
+      const ordnerKnopf = e.ordnerUrl ? '<a class="knopf" href="' + esc(e.ordnerUrl) + '" target="_blank" rel="noopener">Drive-Ordner öffnen</a>' : '';
+      const knoepfe = (p) => {
+        const id = ' data-id="' + esc(p.id) + '"', k = [];
+        if (p.typ === 'kategorie') k.push(btn('springen', 'Jetzt zuordnen'));
+        if (p.typ === 'vertrag') k.push(btn('zu-vertraegen', 'Bestätigen'));
+        if (p.typ === 'lauf') k.push(btn('einlesen', 'Jetzt einlesen'), btn('automatik', 'Automatik neu starten'));
+        if (p.typ === 'bank' || p.typ === 'bankleer') k.push(btn('bank-neu', 'Bank neu verbinden'));
+        if (p.typ === 'datei') k.push(btn('erneut', 'Erneut versuchen', ' data-datei="' + esc(p.datei) + '"'));
+        if (['konto', 'abrechnung', 'zeitnachweis'].includes(p.typ)) k.push(ordnerKnopf);
+        if (['datei', 'konto', 'abrechnung', 'zeitnachweis'].includes(p.typ)) k.push(btn('ausblenden', 'Ausblenden', id + ' leise'));
+        return k.join('');
+      };
+      return kopf('Prüfen', P.length ? P.length + (P.length === 1 ? ' Punkt wartet' : ' Punkte warten') + ' auf dich' : 'Alles in Ordnung')
+        + karte('', P.length ? '<ul class="zeilen punkte">' + P.map((p) => '<li data-id="' + esc(p.id) + '"><div class="punkt"><span class="ausruf' + (['lauf', 'datei', 'bank'].includes(p.typ) ? ' rot' : '') + '" aria-hidden="true">!</span><div><span class="stark">' + esc(p.text) + '</span><span class="neben">' + esc(p.detail) + '</span></div></div>'
+          + '<div class="aktion">' + knoepfe(p) + '</div></li>').join('') + '</ul>'
+          : leer('Keine fehlenden Dateien, keine Probleme beim Einlesen, alles zugeordnet.'))
+        + (D.offeneEmpfaenger.length ? '<section class="karte abstand" id="zuordnen"><h2>Selbst zuordnen</h2><p class="leer" style="margin:-8px 0 16px">Wähle pro Empfänger eine Kategorie. Daraus wird eine Regel: Alle bisherigen und künftigen Buchungen dieses Empfängers landen dort.</p><ul class="zeilen zuordnen">'
+        +   D.offeneEmpfaenger.map((u, i) => '<li data-box data-i="' + i + '" data-titel="' + esc(u.empfaenger) + '"><div><span class="stark">' + esc(u.empfaenger) + '</span><span class="neben">' + u.anzahl + (u.anzahl === 1 ? ' Buchung' : ' Buchungen') + ', zuletzt ' + datumDe(u.letzte) + '</span></div>'
+        +     '<span class="r stark">' + eur.format(u.summe) + '</span>'
+        +     '<div class="aktion">' + wahlKnopf('', u.empfaenger) + '<button type="button" class="knopf" data-aktion="zuordnen" disabled>Zuordnen</button></div></li>').join('') + '</ul></section>' : '');
+    },
+
+    einstellungen() {
+      const e = D.einstellungen || {}, info = D.kategorienInfo || [];
+      const zeile = (titel, unter, rechts, kurz) => '<div class="einst-zeile' + (kurz ? ' kurz' : '') + '"><div><span class="stark">' + titel + '</span>' + (unter ? '<span class="neben">' + unter + '</span>' : '') + '</div><div>' + rechts + '</div></div>';
+      const letzter = e.letzterLauf ? new Date(e.letzterLauf).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch nie';
+      return kopf('Einstellungen', 'Änderungen werden sofort gespeichert')
+        + '<div class="raster zwei">'
+        + karte('Daten', '<div class="einst">'
+        +   bankZeile(e.bank || {}, zeile)
+        +   zeile('Automatisch einlesen', 'Prüft Bank und Drive-Ordner auf Neues', seg('takt', [[4, '4 Std'], [8, '8 Std'], [12, '12 Std'], [24, 'täglich']], e.takt))
+        +   zeile('Jetzt einlesen', 'Zuletzt: ' + esc(letzter), '<button type="button" class="knopf" data-aktion="einlesen">Jetzt einlesen</button>')
+        +   (window.FC_APP ? zeile('App-Verbindung', 'Adresse und Schlüssel sind nur auf diesem Gerät gespeichert', '<button type="button" class="knopf" data-aktion="app-trennen">Ändern</button>') : '')
+        +   (e.sheetUrl || e.ordnerUrl ? zeile('Links', '', '<div class="links">' + (e.sheetUrl ? '<a class="knopf" href="' + esc(e.sheetUrl) + '" target="_blank" rel="noopener">Sheet öffnen</a>' : '') + (e.ordnerUrl ? '<a class="knopf" href="' + esc(e.ordnerUrl) + '" target="_blank" rel="noopener">Drive-Ordner</a>' : '') + '</div>') : '')
+        + '</div>')
+        + karte('Bedienung', '<div class="einst">'
+        +   zeile('Rückgängig-Hinweis', 'Wie lange „Rückgängig“ sichtbar bleibt', seg('design', [[3, '3 s'], [5, '5 s'], [8, '8 s'], [12, '12 s']], DS.undo, ' data-feld="undo"'))
+        +   zeile('Begrüßung beim Öffnen', 'Kurz in der Mitte, Tippen schließt sie', '<button type="button" class="wahl-knopf gewaehlt" data-art="gruss" aria-haspopup="listbox" aria-expanded="false" aria-label="Begrüßung wählen">' + esc((GRUESSE.find((g) => g[0] === (DS.gruss || '')) || GRUESSE[0])[1]) + '</button>')
+        +   zeile('Bewegungsstil', esc(stil()[2]), '<button type="button" class="wahl-knopf gewaehlt" data-art="stil" aria-haspopup="listbox" aria-expanded="false" aria-label="Bewegungsstil wählen">' + esc(stil()[1]) + '</button>')
+        + '</div>')
+        + '</div>'
+        + karte('Navigation', navReihe(), ' abstand')
+        + karte('Aussehen', aussehen(), ' abstand')
+        + karte('Kategorien', '<p class="leer" style="margin:-8px 0 16px">Lege fest, ob eine Kategorie normalerweise zu den fixen oder variablen Kosten zählt. Namen änderst du im Sheet im Tab „Kategorien“.</p><div class="einst">'
+        +   info.filter((k) => k.typ === 'Ausgabe').map((k) => zeile(esc(k.name), '', seg('fixvar', [['fix', 'Fix'], ['variabel', 'Variabel']], k.fixvar, ' data-kat="' + esc(k.name) + '"'), true)).join('')
+        + '</div>', ' abstand');
+    }
+  };
+
+  const AKZENTE = [['', 'Petrol (Standard)', '#2fb39c'], ['#4c7fd1', 'Blau'], ['#8a6fd1', 'Violett'], ['#d0648a', 'Rosé'], ['#7a8791', 'Schiefer']];
+  const DIAGRAMMFARBEN = [['einkommen', 'Einkommen', '--blau'], ['fix', 'Fixkosten', '--rot'], ['variabel', 'Variable Ausgaben', '--orange'], ['uebrig', 'Übrig', '--gruen']];
+  const aktuelleFarbe = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  function navReihe() {
+    const R = reihe().filter((s) => s[0] !== 'einstellungen'), n = R.length;
+    return '<p class="leer" style="margin:-8px 0 16px">Mit den Pfeilen verschiebst du eine Seite nach oben oder unten. Die ersten vier stehen am Handy unten in der Leiste, die anderen unter „Mehr“. Einstellungen bleibt immer am Ende.</p><ul class="zeilen reihen">'
+      + R.map((s, i) => '<li data-id="nav-' + s[0] + '"' + (i === 3 ? ' class="grenze"' : '') + '><div class="reihen-name">' + icon(s[0]) + '<span class="stark">' + s[1] + '</span>' + (i < 4 ? '<span class="badge">Handy-Leiste</span>' : '') + '</div>'
+        + '<span class="knoepfe"><button type="button" class="pfeil rund" data-aktion="nav-schieben" data-wert="' + s[0] + '" data-schritt="-1" aria-label="' + s[1] + ' nach oben"' + (i === 0 ? ' disabled' : '') + '>' + icon('hoch') + '</button>'
+        + '<button type="button" class="pfeil rund" data-aktion="nav-schieben" data-wert="' + s[0] + '" data-schritt="1" aria-label="' + s[1] + ' nach unten"' + (i === n - 1 ? ' disabled' : '') + '>' + icon('runter') + '</button></span></li>').join('')
+      + '</ul>' + (DS.reihenfolge?.length ? '<p class="leer abstand"><button type="button" class="link" data-aktion="nav-standard">Reihenfolge zurücksetzen</button></p>' : '');
+  }
+  function aussehen() {
+    const f = DS.farben || {}, zeile = (titel, unter, rechts) => '<div class="einst-zeile kurz"><div><span class="stark">' + titel + '</span>' + (unter ? '<span class="neben">' + unter + '</span>' : '') + '</div><div>' + rechts + '</div></div>';
+    const farbKnopf = (feld, wert, name) => '<label class="farbe" style="--c:' + wert + '" title="' + name + ' ändern"><input type="color" data-farbe="' + feld + '" value="' + wert + '" aria-label="' + name + ' ändern"></label>';
+    return '<div class="einst">'
+      + zeile('Farbschema', 'System folgt der Einstellung deines Geräts', seg('design', [['', 'System'], ['light', 'Hell'], ['dark', 'Dunkel']], DS.theme, ' data-feld="theme"'))
+      + zeile('Kontrast', 'Stärker macht Texte und Linien kräftiger', seg('design', [['weich', 'Weicher'], ['normal', 'Normal'], ['hoch', 'Stärker']], DS.kontrast, ' data-feld="kontrast"'))
+      + zeile('Schriftgröße', '', seg('design', [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']], DS.schrift, ' data-feld="schrift"'))
+      + zeile('Akzentfarbe', 'Für Knöpfe, Markierungen und Geplantes', '<div class="farben">'
+      +   AKZENTE.map(([w, n, zeig]) => '<button type="button" class="farbe" style="--c:' + (zeig || w) + '" data-aktion="akzent" data-wert="' + w + '" aria-pressed="' + ((f.akzent || '') === w) + '" aria-label="' + n + '" title="' + n + '"></button>').join('')
+      +   '<label class="farbe eigen" title="Eigene Farbe"><input type="color" data-farbe="akzent" value="' + (f.akzent || '#2fb39c') + '" aria-label="Eigene Akzentfarbe"></label></div>')
+      + zeile('Diagrammfarben', DIAGRAMMFARBEN.some(([k]) => f[k]) ? '<button type="button" class="link" data-aktion="farben-standard">Standardfarben</button>' : 'Tippe auf eine Farbe, um sie zu ändern',
+          '<div class="farben benannt">' + DIAGRAMMFARBEN.map(([k, n, v]) => '<span class="farbe-name">' + farbKnopf(k, f[k] || aktuelleFarbe(v), n) + '<span>' + (k === 'variabel' ? 'Variabel' : n) + '</span></span>').join('') + '</div>')
+      + '</div><p class="leer abstand"><button type="button" class="link" data-aktion="design-standard">Aussehen auf Standard zurücksetzen</button></p>';
+  }
+
+  function erwartetListe() {
+    const P = D.prognose.posten;
+    if (!P.length) return leer('Noch keine erwarteten Zahlungen. Sobald Verträge erkannt sind oder du etwas auf der Seite „Ausgaben“ einplanst, steht es hier.');
+    const monate = [...new Set(P.map((p) => p.datum.slice(0, 7)))];
+    return monate.map((m) => { const liste = P.filter((p) => p.datum.slice(0, 7) === m);
+      return '<div class="monat-titel"><span>' + mJahr(m) + '</span><span class="minus">' + minus(liste.reduce((s, p) => s + p.betrag, 0)) + '</span></div><table><tbody>'
+        + liste.map((p) => '<tr><td style="width:96px" class="vergleich">' + datumDe(p.datum) + '</td><td>' + esc(p.name) + (p.art === 'geplant' ? ' <span class="badge">geplant</span>' : '') + '</td><td class="r">' + minus(p.betrag) + '</td></tr>').join('') + '</tbody></table>'; }).join('');
+  }
+
+  function geplant() {
+    const G = D.geplant || [], summe = G.reduce((s, g) => s + g.betrag, 0);
+    return '<p class="leer" style="margin:-8px 0 16px">Trag ein, was demnächst auf dich zukommt. Taucht eine passende Abbuchung auf (Monat davor bis Monat danach), frage ich dich, ob sie es war.</p>'
+      + '<form class="plan-form" data-form="geplant"><input class="feld" type="date" name="datum" required aria-label="Datum"><input class="feld r" inputmode="decimal" name="betrag" required placeholder="Betrag in €" aria-label="Betrag in Euro">'
+      + '<input class="feld" name="text" maxlength="80" required placeholder="Wofür? Zum Beispiel Winterreifen" aria-label="Wofür"><button class="knopf" disabled>Hinzufügen</button></form>'
+      + (G.length ? '<ul class="zeilen abstand" style="margin-top:24px">' + G.map((g) => {
+          const t = g.treffer, id = ' data-id="' + esc(g.id) + '"';
+          return '<li><div><span class="stark">' + esc(g.text) + '</span><span class="neben">geplant für ' + datumDe(g.datum) + '</span></div>'
+            + '<span class="r" style="display:flex;align-items:center;gap:4px"><span class="stark">' + minus(g.betrag) + '</span><button type="button" class="x" data-aktion="geplant-loeschen"' + id + ' data-label="Löschen" aria-label="' + esc(g.text) + ' löschen">' + icon('x') + '</button></span>'
+            + (t ? '<div class="frage"><span class="ausruf" aria-hidden="true">?</span><span>War das die Abbuchung <b class="stark">' + esc(t.empfaenger) + '</b> vom ' + datumDe(t.datum) + ' über ' + minus(t.betrag) + '?</span>'
+              + '<span class="knoepfe">' + btn('geplant-ja', 'Ja, war es', id) + btn('geplant-nein', 'Nein', id + ' data-schluessel="' + esc(t.schluessel) + '" leise') + '</span></div>' : '')
+            + '</li>';
+        }).join('') + '</ul><p class="leer abstand" style="display:flex;justify-content:space-between;border-top:1px solid var(--leise);padding-top:12px"><span>Summe geplant</span><b class="stark">' + minus(summe) + '</b></p>'
+        : '<p class="leer abstand">Noch nichts geplant.</p>');
+  }
+
+  // Rechner: Startwerte aus deinen echten Zahlen, neue Posten mit 0 € (nichts geraten).
+  const postenIds = new WeakMap(); let postenNr = 0;
+  const postenId = (p) => { if (!postenIds.has(p)) postenIds.set(p, ++postenNr); return postenIds.get(p); };
+  function startRechner() {
+    const gespeichert = online() ? D.rechner : (() => { try { return JSON.parse(localStorage.getItem('fc-rechner')); } catch (x) { return null; } })();
+    if (gespeichert && Array.isArray(gespeichert.posten)) return JSON.parse(JSON.stringify(gespeichert));
+    const a = aktive(), hat = (f) => a.some(f), varSchnitt = D.verlauf.length ? D.verlauf.reduce((s, m) => s + m.variabel, 0) / D.verlauf.length : 0;
+    const posten = a.map((v) => ({ name: v.anbieter, betrag: v.proMonat }));
+    if (!hat((v) => v.kategorie === 'Wohnen')) posten.push({ name: 'Miete warm', betrag: 0 });
+    if (!hat((v) => v.kategorie === 'Energie')) posten.push({ name: 'Strom', betrag: 0 });
+    if (!hat((v) => /rundfunk/i.test(v.anbieter))) posten.push({ name: 'Rundfunkbeitrag', betrag: 0 });
+    posten.push({ name: 'Lebensmittel & Drogerie', betrag: 0 }, { name: 'Variable Ausgaben wie bisher', betrag: Math.round(varSchnitt * 100) / 100 });
+    return { einkommen: D.nettoSchnitt, posten };
+  }
+  function rechnerZahlen() {
+    const box = document.getElementById('rechner');
+    if (!box) return;
+    const kosten = R.posten.reduce((s, p) => s + (+p.betrag || 0), 0), rest = (+R.einkommen || 0) - kosten;
+    box.querySelector('#r-rest').textContent = eur.format(rest);
+    box.querySelector('#r-rest').className = 'gross kompakt' + (rest < 0 ? ' minus' : ' plus');
+    box.querySelector('#r-ein').textContent = eur.format(+R.einkommen || 0);
+    box.querySelector('#r-kost').textContent = minus(kosten);
+    box.querySelector('#r-split').innerHTML = '<i style="flex:' + Math.max(kosten, 0) + ';background:var(--rot)"></i><i style="flex:' + Math.max(rest, 0) + ';background:var(--gruen)"></i>';
+  }
+  let rTimer;
+  function rechnerSpeichern() {
+    const st = document.getElementById('r-status');
+    if (st) st.textContent = 'Speichert …';
+    clearTimeout(rTimer);
+    rTimer = setTimeout(() => {
+      const fertig = () => { const x = document.getElementById('r-status'); if (x) x.textContent = 'Gespeichert'; };
+      if (online()) {
+        D.rechner = R;
+        google.script.run.withSuccessHandler(fertig).withFailureHandler((e) => meldung('Rechner nicht gespeichert: ' + e.message)).speichereRechner(R);
+      } else { try { localStorage.setItem('fc-rechner', JSON.stringify(R)); } catch (x) {} fertig(); }
+    }, 700);
+  }
+  app.addEventListener('input', (e) => {
+    const f = e.target.closest('#rechner [data-r]');
+    if (!f) return;
+    if (f.dataset.r === 'einkommen') R.einkommen = zahlDe(f.value) || 0;
+    else { const i = [...app.querySelectorAll('#rechner ul.posten li')].indexOf(f.closest('li')); R.posten[i][f.dataset.r] = f.dataset.r === 'betrag' ? (zahlDe(f.value) || 0) : f.value; }
+    rechnerZahlen(); rechnerSpeichern();
+  });
+
+  // Kennzahl zählt vom alten zum neuen Wert (nur wenn sie sich geändert hat)
+  const zuletzt = {};
+  function zaehle() {
+    app.querySelectorAll('[data-zaehl]').forEach((el) => {
+      const key = el.dataset.key, ziel = +el.dataset.zaehl, von = zuletzt[key], f = el.dataset.fmt === '0' ? eur0 : eur;
+      zuletzt[key] = ziel;
+      if (von == null || von === ziel || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const t0 = performance.now(), schritt = (t) => { const p = Math.min(1, (t - t0) / 600), e = 1 - (1 - p) ** 3; el.textContent = f.format(von + (ziel - von) * e); if (p < 1) requestAnimationFrame(schritt); };
+      requestAnimationFrame(schritt);
+    });
+  }
+
+  // Teurer = rot mit „+“, günstiger = grün mit „−“
+  function preiserhoehungen() {
+    const L = D.preiserhoehungen.concat(D.preissenkungen || []);
+    if (!L.length) return leer('Keine Preisänderung erkannt. Ändert ein Vertrag seinen Betrag, siehst du es hier.');
+    return '<table><tbody>' + L.map((p) => { const d = p.betrag - p.vorher, hoch = d > 0, z = hoch ? '+' : '−';
+      return '<tr><td><span class="stark">' + esc(p.anbieter) + '</span><span class="neben">vorher ' + eur.format(p.vorher) + '</span></td><td class="r"><span class="stark">' + eur.format(p.betrag) + '</span><span class="neben nowrap ' + (hoch ? 'minus' : 'plus') + '">' + z + eur.format(Math.abs(d)) + ' (' + z + proz.format(Math.abs(p.aenderungPct)) + ' %)</span></td></tr>'; }).join('') + '</tbody></table>';
+  }
+
+  // ---------- Diagramme ----------
+  function spark(werte) {
+    if (werte.length < 2) return '';
+    const min = Math.min(0, ...werte), max = Math.max(...werte, 1), b = 300, h = 48;
+    const p = werte.map((w, i) => (i * b / (werte.length - 1)).toFixed(1) + ',' + (h - 2 - (w - min) / (max - min) * (h - 4)).toFixed(1)).join(' ');
+    return '<svg class="spark" viewBox="0 0 ' + b + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + p + '" fill="none" stroke="var(--akzent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+  }
+  const tipZeile = (name, wert, farbe, text, linie) => '<div style="color:' + text + '"><span><i class="muster' + (linie ? ' linie' : '') + '" style="--c:' + farbe + '"></i>' + name + '</span><span>' + wert + '</span></div>';
+  function tipAn(html, e) {
+    tip.innerHTML = html; tip.style.display = 'block'; tipBewege(e);
+  }
+  function tipBewege(e) {
+    const x = Math.min(e.clientX + 16, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + window.scrollX + 'px'; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + window.scrollY + 'px';
+  }
+  const tipAus = () => { tip.style.display = 'none'; };
+  // Am Handy erscheint das kleine Fenster erst nach langem Drücken (0,45 s) und geht nach dem Loslassen wieder weg. Am PC wie bisher beim Darüberfahren.
+  let halteT = null;
+  function halten(e, an, aus) {
+    clearTimeout(halteT);
+    const x = e.clientX, y = e.clientY;
+    const ende = () => { clearTimeout(halteT); document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', ende); document.removeEventListener('pointercancel', ende); };
+    const mv = (m) => { if (Math.hypot(m.clientX - x, m.clientY - y) > 8) ende(); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', ende); document.addEventListener('pointercancel', ende);
+    halteT = setTimeout(() => { an(); const weg = () => setTimeout(() => { tipAus(); aus?.(); }, 1500); document.addEventListener('pointerup', weg, { once: true }); document.addEventListener('pointercancel', weg, { once: true }); }, 450);
+  }
+  // Abgerundete Oberkante (4 px) für Säulen
+  const saeule = (x, y, w, h, farbe) => h <= 0 ? '' : h < 4 ? '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + farbe + '"/>'
+    : '<path d="M' + x + ',' + (y + h) + 'V' + (y + 4) + 'Q' + x + ',' + y + ' ' + (x + 4) + ',' + y + 'H' + (x + w - 4) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + 4) + 'V' + (y + h) + 'Z" fill="' + farbe + '"/>';
+
+  // Säulendiagramm. reihe: [{label, teile: [[wert, farbe]], linie, tip}]
+  // opt.sicht: so viele Säulen sind sichtbar, der Rest liegt daneben und lässt sich mit Finger oder Maus herziehen.
+  let clipNr = 0;
+  function saeulen(el, reihe, hoehe, opt) {
+    opt = opt || {};
+    const sicht = Math.min(opt.sicht || reihe.length, reihe.length), grenze = (i) => Math.max(0, Math.min(reihe.length - sicht, i));
+    let start = grenze(opt.start ?? 0), schritt = 0;
+    const clip = 'clip' + (++clipNr), spur = () => el.querySelector('.spur');
+    const zeichnen = () => {
+      const b = el.clientWidth, h = hoehe, links = 48, unten = 24, oben = 8;
+      if (!b) return;
+      const max = Math.max(1, ...reihe.map((r) => Math.max(r.teile.reduce((s, t) => s + Math.max(t[0], 0), 0), r.linie || 0))) * 1.08;
+      const y = (v) => oben + (h - unten - oben) * (1 - v / max);
+      schritt = (b - links) / sicht;
+      const w = Math.max(6, Math.min(32, schritt * 0.55)), X = (i) => links + (i - start) * schritt;
+      let gitter = '';
+      let s = reihe.map((r, i) => '<rect class="ziel" data-i="' + i + '" x="' + X(i) + '" y="0" width="' + schritt + '" height="' + (h - unten) + '" fill="transparent"/>').join('');
+      [0, .5, 1].forEach((f) => { const v = max / 1.08 * f, yy = y(v); gitter += '<line x1="' + links + '" x2="' + b + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--rand)"/><text x="' + (links - 8) + '" y="' + (yy + 4) + '" text-anchor="end">' + eur0.format(v) + '</text>'; });
+      reihe.forEach((r, i) => {
+        const x = X(i) + (schritt - w) / 2;
+        let basis = y(0);
+        s += '<g' + (r.zukunft ? ' opacity=".45"' : '') + '>';
+        r.teile.forEach((t, j) => {
+          const hh = basis - y(Math.max(t[0], 0)) - (j ? 2 : 0); // 2px Lücke zwischen Segmenten
+          const oberstes = j === r.teile.length - 1 || r.teile.slice(j + 1).every((n) => n[0] <= 0);
+          s += oberstes ? saeule(x, basis - hh - (j ? 2 : 0), w, hh, t[1]) : '<rect x="' + x + '" y="' + (basis - hh) + '" width="' + w + '" height="' + Math.max(hh, 0) + '" fill="' + t[1] + '"/>';
+          basis -= hh + (j ? 2 : 0);
+        });
+        s += '</g><text x="' + (x + w / 2) + '" y="' + (h - 6) + '" text-anchor="middle">' + r.label + '</text>';
+      });
+      if (reihe.some((r) => r.linie != null)) {
+        const pt = reihe.map((r, i) => (X(i) + schritt / 2) + ',' + y(r.linie || 0)), k = reihe.findIndex((r) => r.zukunft);
+        const fest = k < 0 ? pt : pt.slice(0, k), gestrichelt = k < 0 ? [] : pt.slice(Math.max(0, k - 1));
+        if (fest.length > 1) s += '<polyline points="' + fest.join(' ') + '" fill="none" stroke="var(--blau)" stroke-width="2" stroke-linejoin="round"/>';
+        if (gestrichelt.length > 1) s += '<polyline points="' + gestrichelt.join(' ') + '" fill="none" stroke="var(--blau)" stroke-width="2" stroke-dasharray="4 4" stroke-linejoin="round"/>';
+      }
+      const k = reihe.findIndex((r) => r.zukunft);
+      if (k > 0) { const xx = X(k); const rechts = X(reihe.length) - xx < 56; s += '<line x1="' + xx + '" x2="' + xx + '" y1="' + oben + '" y2="' + (h - unten) + '" stroke="var(--leise)" stroke-dasharray="3 3"/><text x="' + (rechts ? xx - 6 : xx + 6) + '" y="' + (oben + 10) + '"' + (rechts ? ' text-anchor="end"' : '') + '>erwartet</text>'; }
+      el.innerHTML = '<svg viewBox="0 0 ' + b + ' ' + h + '" style="height:' + h + 'px" role="img" aria-label="Säulendiagramm, Werte auch in der Tabelle"><defs><clipPath id="' + clip + '"><rect x="' + links + '" y="0" width="' + (b - links) + '" height="' + h + '"/></clipPath></defs>' + gitter + '<g clip-path="url(#' + clip + ')"><g class="spur">' + s + '</g></g></svg>';
+      el.querySelectorAll('.ziel').forEach((z) => {
+        const zeig = (e) => { tipAn(reihe[+z.dataset.i].tip, e); z.setAttribute('fill', 'var(--hover)'); }, weg = () => z.setAttribute('fill', 'transparent');
+        z.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') zeig(e); });
+        z.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') halten(e, () => zeig(e), weg); });
+        z.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') tipBewege(e); });
+        z.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { tipAus(); weg(); } });
+      });
+    };
+    new ResizeObserver(zeichnen).observe(el);
+    if (sicht >= reihe.length) return;
+    // Ziehen: die Säulen folgen dem Finger 1:1, an den Grenzen mit Widerstand; beim Loslassen rasten sie auf ganze Monate ein.
+    el.classList.add('ziehbar'); el.tabIndex = 0;
+    el.setAttribute('aria-label', 'Diagramm. Mit den Pfeiltasten links und rechts blätterst du durch die Monate.');
+    const geheZu = (neu, von) => {
+      neu = grenze(neu);
+      const fertig = () => { const alt = start; start = neu; zeichnen(); if (neu !== alt) opt.onStart?.(start); };
+      const g = spur();
+      if (!g || ruhig()) return fertig();
+      const a = g.animate([{ transform: 'translateX(' + (von || 0) + 'px)' }, { transform: 'translateX(' + -(neu - start) * schritt + 'px)' }], { duration: 320, easing: WEICH, fill: 'forwards' });
+      a.finished.then(fertig, () => {});
+    };
+    let x0 = null, dx = 0, zieht = false;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      spur()?.getAnimations().forEach((a) => a.finish());
+      x0 = e.clientX; dx = 0; zieht = false;
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (x0 == null) return;
+      dx = e.clientX - x0;
+      if (!zieht && Math.abs(dx) < 6) return;
+      if (!zieht) { zieht = true; el.setPointerCapture(e.pointerId); el.classList.add('zieht'); tipAus(); }
+      const ganzLinks = start * schritt, ganzRechts = -(reihe.length - sicht - start) * schritt;
+      let d = dx;
+      if (d > ganzLinks) d = ganzLinks + (d - ganzLinks) / 3;
+      if (d < ganzRechts) d = ganzRechts + (d - ganzRechts) / 3;
+      dx = d;
+      const g = spur(); if (g) g.style.transform = 'translateX(' + d + 'px)';
+    });
+    const los = () => {
+      if (x0 == null) return;
+      x0 = null;
+      if (!zieht) return;
+      zieht = false; el.classList.remove('zieht');
+      geheZu(start - Math.round(dx / schritt), dx);
+    };
+    el.addEventListener('pointerup', los);
+    el.addEventListener('pointercancel', los);
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); geheZu(start + (e.key === 'ArrowLeft' ? -1 : 1));
+    });
+  }
+
+  // Alle Monate mit Buchungen plus Prognose bis zum letzten geplanten Monat. Sichtbar sind 12.
+  function verlaufReihe() {
+    const P = D.prognose.monate, L = D.laufenderMonat, v12 = D.verlauf, alle = D.verlaufAlle || v12;
+    // Zurück geht es bis zum ersten Monat mit Buchungen; leere Monate davor zeigen nichts.
+    const erster = alle.findIndex((m) => m.einnahmen || m.fix || m.variabel);
+    const vs = alle.slice(Math.max(0, Math.min(erster < 0 ? alle.length : erster, alle.length + P.length - 12)));
+    const varSchnitt = v12.length ? v12.reduce((s, m) => s + m.variabel, 0) / v12.length : 0;
+    const daten = vs.map((m) => ({ ...m, geplant: 0 }))
+      .concat(P.map((m, i) => i === 0 && L && L.monat === m.monat
+        ? { monat: m.monat, fix: L.fix + m.fix, variabel: Math.max(L.variabel, 0), geplant: m.geplant, einnahmen: L.einnahmen || D.nettoSchnitt, zukunft: 'laufend' }
+        : { monat: m.monat, fix: m.fix, variabel: varSchnitt, geplant: m.geplant, einnahmen: D.nettoSchnitt, zukunft: 'ja' }));
+    const sicht = Math.min(12, daten.length);
+    return { daten, sicht, standard: Math.max(0, vs.length + Math.min(P.length, 6) - sicht) };
+  }
+  // [Titel, Zeitraum] für das gerade sichtbare Fenster
+  function verlaufTitel(V) {
+    const s = Math.max(0, Math.min(V.daten.length - V.sicht, vStart ?? V.standard)), f = V.daten.slice(s, s + V.sicht);
+    const e = f.filter((m) => m.zukunft).length, b = f.length - e;
+    return ['Ausgaben und Einkommen, ' + (b && e ? b + (b === 1 ? ' Monat' : ' Monate') + ' bisher und ' + e + ' erwartet' : e ? e + ' Monate erwartet' : b + ' Monate bisher'),
+      mJahr(f[0].monat) + ' bis ' + mJahr(f[f.length - 1].monat) + (V.daten.length > V.sicht ? '. Zum Blättern das Diagramm zur Seite ziehen.' : '')];
+  }
+
+  const DIAGRAMM = {
+    verlauf(el) {
+      const V = verlaufReihe(), karte = el.closest('.karte');
+      saeulen(el, V.daten.map((m) => {
+        const z = m.zukunft === 'ja', o = m.einnahmen - m.fix - m.variabel - m.geplant;
+        return {
+          label: mName(m.monat).slice(0, 3), zukunft: !!m.zukunft, linie: m.einnahmen,
+          teile: [[m.fix, 'var(--rot)'], [m.variabel, 'var(--orange)'], [m.geplant, 'var(--akzent)']],
+          tip: '<b>' + mJahr(m.monat) + (m.zukunft === 'laufend' ? ', bisher und erwartet' : z ? ', erwartet' : '') + '</b>'
+            + tipZeile('Einkommen' + (z ? ' (Ø)' : ''), eur.format(m.einnahmen), 'var(--blau)', 'var(--blau-text)', true)
+            + tipZeile('Fixkosten', minus(m.fix), 'var(--rot)', 'var(--rot-text)')
+            + tipZeile('Variabel' + (z ? ' (Ø)' : ''), minus(m.variabel), 'var(--orange)', 'var(--orange-text)')
+            + (m.geplant ? tipZeile('Geplant', minus(m.geplant), 'var(--akzent)', 'var(--stark)') : '')
+            + '<div class="stark"><span>Übrig' + (m.zukunft ? ' (erwartet)' : '') + '</span><span>' + eur.format(o) + '</span></div>'
+        };
+      }), 240, { sicht: V.sicht, start: vStart ?? V.standard, onStart: (s) => {
+        vStart = s;
+        const [t, z] = verlaufTitel(V);
+        if (karte) { karte.querySelector('h2').textContent = t; karte.querySelector('.verlauf-bereich').textContent = z; }
+      } });
+    },
+    gehalt(el) {
+      const L = Object.fromEntries((D.lohn || []).map((l) => [l.monat, l]));
+      saeulen(el, D.verlauf.map((m) => {
+        const l = L[m.monat], so = l ? l.sonderzahlungen : [];
+        return { label: mName(m.monat).slice(0, 3), teile: [[m.einnahmen, so.length ? 'var(--gruen)' : 'var(--blau)']],
+          tip: '<b>' + mJahr(m.monat) + '</b>' + tipZeile('Kontoeingang', eur.format(m.einnahmen), so.length ? 'var(--gruen)' : 'var(--blau)', 'var(--stark)')
+            + so.map((x) => '<div class="plus"><span>' + esc(x.name) + '</span><span>' + eur.format(x.betrag) + ' brutto</span></div>').join('') };
+      }), 160);
+    }
+  };
+
+  // Monatsauswahl über dem Ring: Pfeile für einen Monat, Liste für weite Sprünge
+  const ringIndex = () => (ringI == null || !D.verlauf[ringI] ? D.verlauf.length - 1 : ringI);
+  function monatWahl() {
+    const i = ringIndex(), n = D.verlauf.length;
+    return '<div class="monatwahl">'
+      + '<button type="button" class="pfeil" data-aktion="monat" data-wert="' + (i - 1) + '" data-label="Monat davor" aria-label="Monat davor"' + (i <= 0 ? ' disabled' : '') + '>' + icon('links') + '</button>'
+      + '<button type="button" class="wahl-knopf gewaehlt" data-art="monat" aria-haspopup="listbox" aria-expanded="false" aria-label="Monat wählen, gerade ' + mJahr(D.verlauf[i].monat) + '">' + mJahr(D.verlauf[i].monat) + '</button>'
+      + '<button type="button" class="pfeil" data-aktion="monat" data-wert="' + (i + 1) + '" data-label="Monat danach" aria-label="Monat danach"' + (i >= n - 1 ? ' disabled' : '') + '>' + icon('rechts') + '</button></div>';
+  }
+
+  // Ringdiagramm: blauer Außenring = Einkommen, innen Fixkosten, Variabel, Übrig. Legende als Rechnung von oben nach unten.
+  function ringKarte(m) {
+    const rest = m.einnahmen - m.fix - m.variabel;
+    const basis = m.einnahmen > 0 ? m.einnahmen : m.fix + m.variabel;
+    if (!(basis > 0)) return leer('Für ' + mJahr(m.monat) + ' gibt es keine Buchungen.');
+    const p = (x) => proz.format(x / basis * 100) + ' %';
+    const zeilen = [
+      { name: 'Einkommen', neben: 'netto aufs Konto', wert: eur.format(m.einnahmen), klasse: 'blau', farbe: 'var(--blau)', p: m.einnahmen > 0 ? '100 %' : '' },
+      { name: 'Fixkosten', wert: minus(m.fix), klasse: 'minus', farbe: 'var(--rot)', p: p(m.fix), ring: Math.max(m.fix, 0) },
+      { name: 'Variable Ausgaben', wert: minus(m.variabel), klasse: 'warn', farbe: 'var(--orange)', p: p(m.variabel), ring: Math.max(m.variabel, 0) },
+      { name: rest < 0 ? 'Mehr ausgegeben als verdient' : 'Übrig', wert: eur.format(rest), klasse: rest < 0 ? 'minus' : 'plus', farbe: rest < 0 ? 'transparent' : 'var(--gruen)', p: m.einnahmen > 0 ? p(rest) : '', ring: Math.max(rest, 0), summe: true }
+    ];
+    const teile = zeilen.map((z, i) => [i, z.ring || 0, z.farbe]).filter((t) => t[1] > 0);
+    const gesamt = teile.reduce((s, t) => s + t[1], 0);
+    const r = 72, R = 90, c = 100, lueck = teile.length > 1 ? 0.025 : 0;
+    let a = -Math.PI / 2, pfade = m.einnahmen > 0 ? '<circle data-i="0" cx="100" cy="100" r="97" fill="none" stroke="var(--blau)" stroke-width="4"/>' : '';
+    const pt = (rad, w) => (c + rad * Math.cos(w)).toFixed(2) + ',' + (c + rad * Math.sin(w)).toFixed(2);
+    teile.forEach((t) => {
+      const w = t[1] / gesamt * Math.PI * 2, a1 = a + lueck, a2 = a + w - lueck, gross = a2 - a1 > Math.PI ? 1 : 0;
+      pfade += teile.length === 1
+        ? '<path data-i="' + t[0] + '" fill-rule="evenodd" d="M' + c + ',' + (c - R) + 'a' + R + ',' + R + ' 0 1,1 0,' + 2 * R + 'a' + R + ',' + R + ' 0 1,1 0,' + -2 * R + 'zM' + c + ',' + (c - r) + 'a' + r + ',' + r + ' 0 1,0 0,' + 2 * r + 'a' + r + ',' + r + ' 0 1,0 0,' + -2 * r + 'z" fill="' + t[2] + '"/>'
+        : '<path data-i="' + t[0] + '" d="M' + pt(R, a1) + 'A' + R + ',' + R + ' 0 ' + gross + ',1 ' + pt(R, a2) + 'L' + pt(r, a2) + 'A' + r + ',' + r + ' 0 ' + gross + ',0 ' + pt(r, a1) + 'Z" fill="' + t[2] + '"/>';
+      a += w;
+    });
+    const mitte = m.einnahmen > 0 ? ['Einkommen', eur0.format(m.einnahmen)] : ['Ausgaben', eur0.format(m.fix + m.variabel)];
+    return '<div class="ring-karte"><svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Ringdiagramm für ' + mJahr(m.monat) + ', Werte in der Liste daneben">' + pfade
+      + '<text x="100" y="94" text-anchor="middle">' + mitte[0] + '</text><text class="mitte-wert" x="100" y="116" text-anchor="middle" data-zaehl="' + (m.einnahmen > 0 ? m.einnahmen : m.fix + m.variabel) + '" data-key="ring" data-fmt="0">' + mitte[1] + '</text></svg>'
+      + '<dl class="ring-legende">' + zeilen.map((z) => '<div' + (z.summe ? ' class="summe"' : '') + ' data-name="' + esc(z.name) + '"><i class="muster" style="--c:' + z.farbe + '"></i><dt>' + z.name + (z.neben ? '<span class="neben">' + z.neben + '</span>' : '') + '</dt><dd class="' + z.klasse + '"><b>' + z.wert + '</b></dd><dd class="prozent">' + z.p + '</dd></div>').join('') + '</dl></div>';
+  }
+  const ringTip = (e, p) => { const z = p.closest('.ring-karte').querySelectorAll('.ring-legende > div')[+p.dataset.i];
+    tipAn('<b>' + esc(z.dataset.name) + '</b><div><span>' + z.querySelector('dd').textContent + '</span><span>' + z.querySelector('.prozent').textContent + '</span></div>', e); };
+  app.addEventListener('pointerover', (e) => { const p = e.target.closest('.ring [data-i]'); if (p && e.pointerType !== 'touch') ringTip(e, p); });
+  app.addEventListener('pointerdown', (e) => { const p = e.target.closest('.ring [data-i]'); if (p && e.pointerType === 'touch') halten(e, () => ringTip(e, p)); });
+  app.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && e.target.closest('.ring [data-i]')) tipBewege(e); });
+  app.addEventListener('pointerout', (e) => { if (e.pointerType !== 'touch' && e.target.closest('.ring [data-i]')) tipAus(); });
+
+  // ---------- Speichern (Web-App) oder nachspielen (Vorschau) ----------
+  let meldungTimer;
+  // Kurze Meldung unten. Mit „rueck“ gibt es den Knopf „Rückgängig“; die Dauer stellst du in den Einstellungen ein.
+  function meldung(text, rueck) {
+    const m = document.getElementById('meldung'), ms = (rueck ? DS.undo || 5 : 4) * 1000;
+    m.innerHTML = '<span>' + esc(text) + '</span>' + (rueck ? '<button type="button">Rückgängig</button><i class="zeit"></i>' : '');
+    auf(m, null);
+    clearTimeout(meldungTimer); meldungTimer = setTimeout(() => zu(m), ms);
+    if (!rueck) return;
+    m.querySelector('button').onclick = () => { clearTimeout(meldungTimer); zu(m); rueck(); };
+    m.querySelector('.zeit').animate?.([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  }
+  // Speichern über die Web-App oder in der Vorschau nachspielen.
+  // zurueck: { fn, args } für den Rückweg; args darf eine Funktion (jetzt, vorher) sein.
+  function server(fn, args, lokal, text, knopf, zurueck) {
+    if (knopf) knopf.disabled = true;
+    const vorher = structuredClone(D);
+    const rueck = zurueck ? () => server(zurueck.fn, typeof zurueck.args === 'function' ? zurueck.args(D, vorher) : zurueck.args, () => { D = vorher; }, 'Rückgängig gemacht.') : null;
+    if (online()) {
+      google.script.run.withSuccessHandler((d) => { neu(d); meldung(text, rueck); })
+        .withFailureHandler((err) => { if (knopf) knopf.disabled = false; meldung('Nicht gespeichert: ' + err.message); })[fn](...args);
+    } else { lokal(); neu(D); meldung(text + ' (Vorschau)', rueck); }
+  }
+  function designSetzen(neuDS, text, ursprung) {
+    const alt = DS;
+    DS = { ...DESIGN_STANDARD, ...neuDS };
+    const anwenden = () => { fcDesign(DS); if (String(alt.reihenfolge || '') !== String(DS.reihenfolge || '')) navBauen(); return zeigen(true); };
+    let fertig;
+    // Neues Farbschema breitet sich vom gedrückten Knopf aus (Master-Design R4)
+    if (ursprung && document.startViewTransition && !ruhig() && !touch()) {
+      const b = ursprung.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const html = document.documentElement;
+      vtNr++; thema = true; html.dataset.vt = 'thema'; html.classList.add('ohne-namen');
+      const t = document.startViewTransition(anwenden);
+      fertig = t.updateCallbackDone;
+      t.finished.catch(() => {}).finally(() => { thema = false; delete html.dataset.vt; html.classList.remove('ohne-namen'); });
+      t.ready.then(() => document.documentElement.animate({ clipPath: ['circle(0 at ' + x + 'px ' + y + 'px)', 'circle(' + rad + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+    } else fertig = anwenden();
+    try { localStorage.setItem('fc-design', JSON.stringify(DS)); localStorage.removeItem('fc-theme'); } catch (x) {}
+    if (online()) google.script.run.withFailureHandler((e) => meldung('Aussehen nicht gespeichert: ' + e.message)).speichereDesign(DS);
+    if (text) meldung(text, () => { designSetzen(alt); meldung('Rückgängig gemacht.'); });
+    return Promise.resolve(fertig).catch(() => {});
+  }
+
+  // ---------- Bank (Enable Banking) ----------
+  function bankZeile(b, zeile) {
+    if (!b.verbunden) return zeile('Bank verbinden', 'Holt deine Umsätze automatisch, ohne CSV', btn('bank-verbinden', 'Bank verbinden')) + '<div id="bank-wahl"></div>';
+    const zuletzt = b.letzterAbruf ? new Date(b.letzterAbruf).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch nie';
+    return zeile(esc(b.bank || 'Bank'), 'Freigabe bis ' + (b.gueltigBis ? datumDe(b.gueltigBis) : 'unbekannt') + ' · abgerufen: ' + esc(zuletzt), btn('bank-verbinden', 'Neu verbinden')) + '<div id="bank-wahl"></div>';
+  }
+  // Auswahl klappt unter der Zeile auf (kein Pop-up). Liste kommt von Enable Banking.
+  function bankAuswahl(knopf) {
+    const ort = app.querySelector('#bank-wahl');
+    if (!ort || ort.firstChild) return;
+    ort.innerHTML = '<div class="bank-wahl"><label class="neben" for="bank-name">Name deiner Bank, aus der Liste wählen</label>'
+      + '<input id="bank-name" class="feld" list="banken" autocomplete="off" placeholder="z. B. Sparkasse …" value="' + esc((D.einstellungen.bank || {}).bank || '') + '">'
+      + '<datalist id="banken"></datalist>' + btn('bank-weiter', 'Weiter zur Bank') + '</div>';
+    aufklappen(ort.firstChild, knopf);
+    const fuellen = (liste) => { app.querySelector('#banken').innerHTML = liste.map((x) => '<option value="' + esc(x.name) + '">').join(''); };
+    if (online()) google.script.run.withSuccessHandler(fuellen).withFailureHandler((err) => meldung('Bankliste nicht geladen: ' + err.message)).ebBanken();
+    else fuellen([{ name: 'Sparkasse Beispielstadt' }, { name: 'Sparkasse Musterland' }]);
+    app.querySelector('#bank-name').focus({ preventScroll: true });
+  }
+  // Bankseite in neuem Tab; danach leitet die Bank zur Web-App, die sofort alle Umsätze holt.
+  function bankWeiter(name, knopf) {
+    if (!online()) { meldung('In der Vorschau geht das nicht. In der echten App öffnet sich jetzt deine Bank.'); return; }
+    if (!name) { meldung('Bitte erst deine Bank wählen.'); return bankAuswahl(knopf); }
+    const fenster = window.open('', '_blank'); // sofort öffnen, sonst blockt der Browser
+    knopf.disabled = true;
+    google.script.run.withSuccessHandler((url) => {
+      knopf.disabled = false;
+      if (fenster) fenster.location = url; else location.href = url;
+      addEventListener('visibilitychange', function zurueck() {
+        if (document.hidden) return;
+        removeEventListener('visibilitychange', zurueck);
+        google.script.run.withSuccessHandler(neu).getDashboardData();
+      });
+    }).withFailureHandler((err) => { knopf.disabled = false; if (fenster) fenster.close(); meldung('Bank verbinden: ' + err.message); }).ebStart(name);
+  }
+
+  const vertrag = (zeile) => D.vertraege.find((x) => String(x.zeile) === String(zeile));
+  // Nur Vorschau: Fixkosten nach einer Vertragsänderung neu zusammenrechnen.
+  const fixNeu = () => { D.fixMonat = aktive().reduce((s, v) => s + v.proMonat, 0); D.fixJahr = D.fixMonat * 12; };
+  const ohne = (f) => { D.pruefen = D.pruefen.filter((p) => !f(p)); };
+
+  const geplantEintrag = (g) => ({ id: g.id, datum: g.datum, betrag: g.betrag, text: g.text, abgelehnt: g.abgelehnt || [] });
+  function klick(e) {
+    const b = e.target.closest('[data-aktion]');
+    if (!b || b.disabled) return;
+    const w = b.dataset.wert, a = b.dataset.aktion, box = b.closest('[data-box]');
+    if (a === 'filter') { vFilter = w; zeigen(true); }
+    else if (a === 'panel') {
+      if (panel) nachziehe('.kachel[data-wert="' + panel + '"]', 'aria-expanded', 'true');
+      panel = panel === w ? '' : w;
+      if (panel) { nachziehe('.kachel[data-wert="' + w + '"]', 'aria-expanded', 'false'); aufklappNach = ['.aufgeklappt', '.kachel[data-wert="' + w + '"]']; }
+      zeigen(true).then(() => app.querySelector('.kachel[data-wert="' + w + '"]')?.focus({ preventScroll: true })); }
+    else if (a === 'monat') { richtung = +w > ringIndex() ? 'vor' : 'zurueck'; ringI = +w; zeigen(true).then(() => app.querySelector('.pfeil[aria-label="' + b.getAttribute('aria-label') + '"]:not(:disabled)')?.focus({ preventScroll: true })); }
+    else if (a === 'design') {
+      const f = b.dataset.feld, wert = f === 'undo' ? +w : w, namen = { theme: 'Farbschema', kontrast: 'Kontrast', schrift: 'Schriftgröße', undo: 'Rückgängig-Hinweis' };
+      designSetzen({ ...DS, [f]: wert }, namen[f] + ' geändert.', f === 'theme' ? b : null);
+    }
+    else if (a === 'bank-verbinden') bankAuswahl(b);
+    else if (a === 'bank-weiter') { const f = app.querySelector('#bank-name'); bankWeiter(f.value.trim(), b); }
+    else if (a === 'bank-neu') bankWeiter((D.einstellungen.bank || {}).bank || '', b);
+    else if (a === 'app-trennen') { window.FC_APP.speichere({ url: window.FC_APP.lies().url }); appEinrichten(); }
+    else if (a === 'akzent') designSetzen({ ...DS, farben: { ...DS.farben, akzent: w || undefined } }, 'Akzentfarbe geändert.');
+    else if (a === 'farben-standard') { const f = { ...DS.farben }; DIAGRAMMFARBEN.forEach(([k]) => delete f[k]); designSetzen({ ...DS, farben: f }, 'Standardfarben wiederhergestellt.'); }
+    else if (a === 'farbe-standard') { const f = { ...DS.farben }; delete f[w]; designSetzen({ ...DS, farben: f }, 'Standardfarbe wiederhergestellt.'); }
+    else if (a === 'design-standard') designSetzen({ ...DS, theme: '', kontrast: 'normal', schrift: 'normal', farben: {} }, 'Aussehen zurückgesetzt.');
+    else if (a === 'nav-schieben') {
+      const r = reihe().map((x) => x[0]).filter((id) => id !== 'einstellungen'), i = r.indexOf(w), j = i + +b.dataset.schritt;
+      if (i < 0 || j < 0 || j >= r.length) return;
+      [r[i], r[j]] = [r[j], r[i]];
+      const name = SEITEN.find((x) => x[0] === w)[1];
+      designSetzen({ ...DS, reihenfolge: r }, name + (j < i ? ' nach oben' : ' nach unten') + ' verschoben.').then(() => {
+        const k = app.querySelector('[data-aktion=nav-schieben][data-wert="' + w + '"][data-schritt="' + b.dataset.schritt + '"]');
+        (k && !k.disabled ? k : app.querySelector('[data-aktion=nav-schieben][data-wert="' + w + '"]:not(:disabled)'))?.focus({ preventScroll: true }); });
+    }
+    else if (a === 'nav-standard') { const { reihenfolge, ...rest } = DS; designSetzen(rest, 'Reihenfolge zurückgesetzt.'); }
+    else if (a === 'takt' || a === 'automatik') {
+      const t = a === 'takt' ? +w : D.einstellungen.takt, alt = D.einstellungen.takt;
+      server('speichereEinstellung', ['takt', t], () => { D.einstellungen.takt = t; ohne((p) => p.typ === 'lauf'); }, a === 'automatik' ? 'Automatisches Einlesen läuft wieder.' : 'Wird jetzt ' + (t === 24 ? 'täglich' : 'alle ' + t + ' Stunden') + ' eingelesen.', b,
+        a === 'takt' ? { fn: 'speichereEinstellung', args: ['takt', alt] } : null);
+    }
+    else if (a === 'fixvar') {
+      const k = D.kategorienInfo.find((x) => x.name === b.dataset.kat), alt = k.fixvar;
+      server('speichereEinstellung', ['kategorie:' + k.name, w], () => { k.fixvar = w; }, '„' + k.name + '“ zählt jetzt als ' + w + '.', null, { fn: 'speichereEinstellung', args: ['kategorie:' + k.name, alt] });
+    }
+    else if (a === 'einlesen') { b.textContent = 'Liest ein …'; server('jetztEinlesen', [], () => ohne((p) => p.typ === 'lauf'), 'Eingelesen. Alle Zahlen sind aktuell.', b); }
+    else if (a === 'bewerten') {
+      const v = vertrag(b.dataset.zeile), alt = v.bewertung, neuW = alt === w ? '' : w; // erneut tippen hebt auf
+      server('aendereVertrag', [v.zeile, v.anbieter, { bewertung: neuW }], () => { v.bewertung = neuW; }, neuW ? '„' + v.anbieter + '“ ist jetzt ' + neuW + '.' : 'Bewertung entfernt.', null, { fn: 'aendereVertrag', args: [v.zeile, v.anbieter, { bewertung: alt }] });
+    } else if (a === 'kuendbar') {
+      const v = vertrag(b.dataset.zeile), neuK = !v.kuendbar;
+      nachziehe('[data-aktion=kuendbar][data-zeile="' + v.zeile + '"]', 'aria-checked', String(!neuK));
+      server('aendereVertrag', [v.zeile, v.anbieter, { kuendbar: neuK }], () => { v.kuendbar = neuK; }, '„' + v.anbieter + '“ ist jetzt ' + (neuK ? 'kündbar.' : 'unkündbar.'), null, { fn: 'aendereVertrag', args: [v.zeile, v.anbieter, { kuendbar: !neuK }] });
+    } else if (a === 'bestaetigen') {
+      const v = vertrag(b.dataset.zeile), kat = box.dataset.wert;
+      funken(b); b.textContent = 'Speichert …';
+      server('aendereVertrag', [v.zeile, v.anbieter, { kategorie: kat, status: 'bestätigt' }], () => { v.kategorie = kat; v.status = 'bestätigt'; ohne((p) => p.id === 'vertrag:' + v.anbieter + ':' + v.betrag); }, '„' + v.anbieter + '“ ist bestätigt: ' + kat + '.', b,
+        { fn: 'aendereVertrag', args: [v.zeile, v.anbieter, { kategorie: v.kategorie === 'Unkategorisiert' ? kat : v.kategorie, status: v.status }] });
+    } else if (a === 'kuendigen' || a === 'status') {
+      const v = vertrag(a === 'kuendigen' ? box.dataset.wert : b.dataset.zeile), st = a === 'kuendigen' ? 'gekündigt' : 'bestätigt';
+      server('aendereVertrag', [v.zeile, v.anbieter, { status: st }], () => { v.status = st; v.kuendigung = st === 'gekündigt' ? '' : 'unbekannt'; fixNeu(); }, '„' + v.anbieter + '“ ' + (st === 'gekündigt' ? 'ist als gekündigt eingetragen.' : 'zählt wieder als aktiv.'), b,
+        { fn: 'aendereVertrag', args: [v.zeile, v.anbieter, { status: v.status }] });
+    } else if (a === 'bearbeiten') {
+      const z = b.dataset.zeile;
+      if (String(bearbeitet) === z) editZu();
+      else {
+        if (bearbeitet != null) nachziehe('[data-aktion=bearbeiten][data-zeile="' + bearbeitet + '"]', 'aria-expanded', 'true');
+        bearbeitet = z; nachziehe('[data-aktion=bearbeiten][data-zeile="' + z + '"]', 'aria-expanded', 'false');
+        aufklappNach = ['.edit-zeile .inline-form', '[data-aktion=bearbeiten][data-zeile="' + z + '"]'];
+        zeigen(true).then(() => app.querySelector('.edit-zeile .wahl-knopf')?.focus({ preventScroll: true })); }
+    } else if (a === 'bearbeiten-zu') editZu();
+    else if (a === 'zuordnen') {
+      const u = D.offeneEmpfaenger[+box.dataset.i], kat = box.dataset.wert;
+      funken(b); b.textContent = 'Speichert …';
+      server('zuordnen', [u.empfaenger, u.feld, kat], () => {
+        const rest = D.offeneEmpfaenger.filter((x) => x !== u), offen = rest.reduce((n, x) => n + x.anzahl, 0);
+        D.offeneEmpfaenger = rest;
+        ohne((p) => p.typ === 'kategorie');
+        if (offen) D.pruefen.unshift({ id: 'kategorie', typ: 'kategorie', text: offen + ' Buchungen ohne Kategorie', detail: 'Unten auf dieser Seite zuordnen.' });
+      }, '„' + u.empfaenger + '“ ist jetzt „' + kat + '“. ' + u.anzahl + (u.anzahl === 1 ? ' Buchung' : ' Buchungen') + ' zugeordnet.', b, { fn: 'zuordnungZurueck', args: [u.empfaenger, u.feld, kat] });
+    }
+    else if (a === 'springen') document.getElementById('zuordnen')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    else if (a === 'zu-vertraegen') { vFilter = 'offen'; location.hash = '#vertraege'; }
+    else if (a === 'ausblenden') server('blendeAus', [b.dataset.id], () => ohne((p) => p.id === b.dataset.id), 'Ausgeblendet.', null, { fn: 'blendeEin', args: [b.dataset.id] });
+    else if (a === 'erneut') { b.textContent = 'Liest ein …'; server('erneutVersuchen', [b.dataset.datei], () => ohne((p) => p.datei === b.dataset.datei), 'Die Datei wurde noch einmal eingelesen.', b); }
+    else if (a.startsWith('geplant-')) {
+      const id = b.dataset.id, g = D.geplant.find((x) => x.id === id), weg = () => { D.geplant = D.geplant.filter((x) => x !== g); };
+      if (a === 'geplant-ja') funken(b);
+      if (a === 'geplant-nein') server('speichereGeplant', ['ablehnen', { id, schluessel: b.dataset.schluessel }], () => { g.treffer = null; }, 'Okay, ich suche weiter nach einer passenden Abbuchung.', b,
+        { fn: 'speichereGeplant', args: ['ablehnenZurueck', { id, schluessel: b.dataset.schluessel }] });
+      else server('speichereGeplant', ['loeschen', { id }], weg, a === 'geplant-ja' ? 'Erledigt: „' + g.text + '“ ist bezahlt und zählt jetzt ganz normal.' : '„' + g.text + '“ gelöscht.', b,
+        { fn: 'speichereGeplant', args: ['wiederherstellen', { eintrag: geplantEintrag(g) }] });
+    }
+    else if (a === 'r-neu') { R.posten.push({ name: '', betrag: 0 }); rechnerSpeichern(); zeigen(true).then(() => [...app.querySelectorAll('#rechner [data-r=name]')].pop()?.focus()); }
+    else if (a === 'r-weg') {
+      const i = [...app.querySelectorAll('#rechner ul.posten li')].indexOf(b.closest('li')), alt = R.posten[i];
+      R.posten.splice(i, 1); zeigen(true); rechnerSpeichern();
+      meldung('„' + (alt.name || 'Posten') + '“ entfernt.', () => { R.posten.splice(i, 0, alt); zeigen(true); rechnerSpeichern(); meldung('Rückgängig gemacht.'); });
+    }
+  }
+  app.addEventListener('click', klick);
+  app.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-form=geplant]');
+    if (!f) return;
+    e.preventDefault();
+    const datum = f.elements.datum.value, betrag = Math.round(zahlDe(f.elements.betrag.value) * 100) / 100, text = f.elements.text.value.trim();
+    if (!datum || !(betrag > 0) || !text) { meldung('Bitte Datum, einen Betrag über 0 und „Wofür“ ausfüllen.'); return; }
+    server('speichereGeplant', ['neu', { datum, betrag, text }], () => {
+      D.geplant = D.geplant.concat({ id: 'v' + Date.now(), datum, betrag, text, abgelehnt: [], treffer: null }).sort((x, y) => (x.datum < y.datum ? -1 : 1));
+    }, '„' + text + '“ ist eingeplant.', f.querySelector('button'),
+    { fn: 'speichereGeplant', args: (jetzt, vorher) => ['loeschen', { id: (jetzt.geplant.find((g) => !vorher.geplant.some((o) => o.id === g.id)) || {}).id }] });
+  });
+  // Beim Tippen prüfen, nicht erst beim Absenden
+  app.addEventListener('input', (e) => {
+    const f = e.target.closest('[data-form=vertrag], [data-form=geplant]');
+    if (!f) return;
+    const pruefe = (el, ok, text) => { el.setAttribute('aria-invalid', String(!ok)); const h = el.parentElement.querySelector('.feld-fehler'); if (h) h.textContent = ok ? '' : text; return ok; };
+    if (f.dataset.form === 'vertrag') {
+      const m = (el) => pruefe(el, el.value.trim() === '' || (/^\d{1,3}$/.test(el.value.trim()) && +el.value <= 120), 'Ganze Monate, zum Beispiel 24');
+      const ok = [m(f.elements.laufzeit), m(f.elements.frist)].every(Boolean);
+      f.querySelector('.knopf.primaer').disabled = !ok;
+    } else {
+      const b = f.elements.betrag, wert = zahlDe(b.value);
+      pruefe(b, b.value.trim() === '' || wert > 0, 'Betrag über 0');
+      f.querySelector('button').disabled = !(f.elements.datum.value && wert > 0 && f.elements.text.value.trim());
+    }
+  });
+  // Eigene Farbe gewählt (Farbwähler des Geräts)
+  app.addEventListener('change', (e) => {
+    const f = e.target.closest('[data-farbe]');
+    if (f) designSetzen({ ...DS, farben: { ...DS.farben, [f.dataset.farbe]: f.value } }, 'Farbe geändert.');
+    const z = e.target.closest('#rechner [data-r=einkommen], #rechner [data-r=betrag]');
+    if (z && !isNaN(zahlDe(z.value)) && z.value.trim()) z.value = zahl2.format(zahlDe(z.value));
+  });
+
+  // ---------- Vertrag bearbeiten: klappt direkt in der Tabelle auf ----------
+  const trAuf = (v) => '<tr' + (String(bearbeitet) === String(v.zeile) ? ' class="offen"' : '') + '>';
+  // Handy: Termine unter dem Namen statt in einer schmalen rechten Spalte (weniger Zeilen, kein Umbruch)
+  const handyTermine = (v, naechste) => { const t = [naechste && v.naechste ? 'nächste ' + datumDe(v.naechste) : '', /^\d{4}-/.test(v.kuendigung) ? 'Kündigung bis ' + datumDe(v.kuendigung) : ''].filter(Boolean);
+    return t.length ? '<span class="neben nur-mobil">' + t.join(' · ') + '</span>' : ''; };
+  const stiftZelle = (v) => '<td class="r" style="width:32px;padding-top:8px"><button type="button" class="x" data-aktion="bearbeiten" data-zeile="' + v.zeile + '" aria-expanded="' + (String(bearbeitet) === String(v.zeile)) + '" data-label="' + (String(bearbeitet) === String(v.zeile) ? 'Schließen' : 'Bearbeiten') + '" aria-label="' + esc(v.anbieter) + ' bearbeiten"><span class="ikon-paar">' + icon('stift').replace('class="icon"', 'class="icon i1"') + icon('x').replace('class="icon"', 'class="icon i2"') + '</span></button></td>';
+  const editZeile = (v) => String(bearbeitet) !== String(v.zeile) ? '' : '<tr class="edit-zeile"><td colspan="7">' + vertragForm(v) + '</td></tr>';
+  function vertragForm(v) {
+    const k = v.kategorie === 'Unkategorisiert' ? '' : v.kategorie;
+    return '<form class="inline-form" data-form="vertrag" data-zeile="' + v.zeile + '" novalidate aria-label="' + esc(v.anbieter) + ' bearbeiten"><div class="felder">'
+      + '<div class="feldgruppe" data-box data-titel="Kategorie für ' + esc(v.anbieter) + '" data-wert="' + esc(k) + '"><span>Kategorie</span>' + wahlKnopf(k, v.anbieter) + '</div>'
+      + '<label>Vertragsbeginn<input class="feld" type="date" name="beginn" value="' + esc(v.beginn) + '"></label>'
+      + '<label>Mindestlaufzeit<input class="feld" name="laufzeit" inputmode="numeric" placeholder="Monate" value="' + esc(v.mindestlaufzeit) + '"><span class="feld-fehler" aria-live="polite"></span></label>'
+      + '<label>Kündigungsfrist<input class="feld" name="frist" inputmode="numeric" placeholder="Monate" value="' + esc(v.frist) + '"><span class="feld-fehler" aria-live="polite"></span></label>'
+      + '<label>Kündigung bis<input class="feld" type="date" name="termin" value="' + esc(v.eigenerTermin) + '"></label></div>'
+      + '<div class="inline-fuss"><p class="neben">Was im Vertrag steht, hat Vorrang. Kennst du das Datum „Kündigung bis“, reicht das. Sonst rechne ich es aus Beginn, Laufzeit und Frist. Was du nicht weißt, lässt du leer.</p>'
+      + '<div class="knoepfe"><button type="button" class="knopf" data-aktion="bearbeiten-zu">Abbrechen</button><button class="knopf primaer">Speichern</button></div></div></form>';
+  }
+  function editZu() {
+    const z = bearbeitet;
+    if (z == null) return;
+    bearbeitet = null;
+    nachziehe('[data-aktion=bearbeiten][data-zeile="' + z + '"]', 'aria-expanded', 'true');
+    zeigen(true).then(() => app.querySelector('[data-aktion=bearbeiten][data-zeile="' + z + '"]')?.focus({ preventScroll: true }));
+  }
+  app.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-form=vertrag]');
+    if (!f) return;
+    e.preventDefault();
+    const v = vertrag(f.dataset.zeile), el = f.elements, box = f.querySelector('[data-box]');
+    const monate = (x) => { x = x.trim(); return x === '' ? '' : /^\d{1,3}$/.test(x) && +x <= 120 ? +x : NaN; };
+    const neuW = { kategorie: box.dataset.wert, beginn: el.beginn.value, termin: el.termin.value, laufzeit: monate(el.laufzeit.value), frist: monate(el.frist.value) };
+    if (Number.isNaN(neuW.laufzeit) || Number.isNaN(neuW.frist)) { meldung('Laufzeit und Frist bitte als ganze Monate eingeben, zum Beispiel 24.'); return; }
+    const altW = { kategorie: v.kategorie, beginn: v.beginn || '', termin: v.eigenerTermin || '', laufzeit: v.mindestlaufzeit === undefined ? '' : v.mindestlaufzeit, frist: v.frist === undefined ? '' : v.frist };
+    const aend = {}, zurueck = {};
+    Object.keys(neuW).forEach((k) => { if (String(neuW[k]) !== String(altW[k]) && !(k === 'kategorie' && !neuW[k])) { aend[k] = neuW[k]; zurueck[k] = altW[k]; } });
+    nachziehe('[data-aktion=bearbeiten][data-zeile="' + bearbeitet + '"]', 'aria-expanded', 'true');
+    bearbeitet = null;
+    if (!Object.keys(aend).length) { zeigen(true); return; }
+    server('aendereVertrag', [v.zeile, v.anbieter, aend], () => {
+      if ('kategorie' in aend) v.kategorie = aend.kategorie;
+      if ('beginn' in aend) v.beginn = aend.beginn;
+      if ('termin' in aend) v.eigenerTermin = aend.termin;
+      if ('laufzeit' in aend) v.mindestlaufzeit = aend.laufzeit;
+      if ('frist' in aend) v.frist = aend.frist;
+      // Vorschau: Kündigungstermin wie in Logik.js
+      if (v.eigenerTermin) v.kuendigung = v.eigenerTermin;
+      else if (v.beginn && v.mindestlaufzeit !== '' && v.frist !== '') { const ende = plusMon(v.beginn, +v.mindestlaufzeit); v.kuendigung = ende > D.stand ? plusMon(ende, -v.frist) : 'unbekannt'; }
+      else v.kuendigung = 'unbekannt';
+    }, '„' + v.anbieter + '“ gespeichert.', null, { fn: 'aendereVertrag', args: [v.zeile, v.anbieter, zurueck] });
+  });
+
+  // ---------- Suche: findet auch mit Tippfehlern („vetrag“ → „Vertrag“) ----------
+  const suche = document.getElementById('suche');
+  let sucheVon = null, sucheTimer, treffer = [];
+  const falte = (c) => (c === 'ß' ? 's' : c.normalize('NFD')[0].toLowerCase());
+  // Abstand mit Vertauschung zweier Buchstaben (Optimal String Alignment)
+  function abstand(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      const k = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + k);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  // Ein Suchwort in einem Text: genau > Buchstaben in Reihenfolge > ähnlich. Liefert Punkte und die zu markierenden Stellen.
+  function finde(q, norm) {
+    const t = norm.join(''), i = t.indexOf(q);
+    if (i >= 0) return { p: i === 0 || !/[a-z0-9]/.test(t[i - 1]) ? 100 : 80, stellen: Array.from({ length: q.length }, (_, k) => i + k) };
+    let best = null;
+    for (const m of t.matchAll(/[a-z0-9]{2,}/g)) {
+      const w = m[0], off = m.index;
+      let j = 0; const pos = [];
+      for (let k = 0; k < w.length && j < q.length; k++) if (w[k] === q[j]) { pos.push(off + k); j++; }
+      if (q.length >= 2 && j === q.length && w[0] === q[0]) { const p = 70 - (pos[pos.length - 1] - pos[0] + 1 - q.length) * 3; if (!best || p > best.p) best = { p, stellen: pos }; continue; }
+      if (q.length < 3) continue;
+      const tol = q.length === 3 ? 1 : q.length <= 7 ? 2 : 3;
+      const dist = Math.min(abstand(q, w), abstand(q, w.slice(0, q.length)), abstand(q, w.slice(0, q.length + 1)));
+      if (dist <= tol && (w[0] === q[0] || dist <= 1)) {
+        const p = 50 - dist * 10;
+        if (!best || p > best.p) best = { p, stellen: [...w.slice(0, q.length + 1)].map((c, k) => (q.includes(c) ? off + k : -1)).filter((x) => x >= 0) };
+      }
+    }
+    return best;
+  }
+  const hebeHervor = (text, stellen) => { const z = Array.from(String(text || '')), st = new Set(stellen); let o = '', an = false;
+    z.forEach((c, i) => { const m = st.has(i); if (m && !an) o += '<mark>'; if (!m && an) o += '</mark>'; an = m; o += esc(c); }); return o + (an ? '</mark>' : ''); };
+  const norm = (t) => Array.from(String(t || '')).map(falte);
+  function suchen(eingabe) {
+    const woerter = norm(eingabe).join('').split(/\s+/).filter(Boolean);
+    if (!woerter.length) return [];
+    const liste = [];
+    for (const u of D.buchungen || []) {
+      const felder = { e: norm(u.e), z: norm(u.z), k: norm(u.k) }, betrag = zahl2.format(Math.abs(u.b));
+      let summe = 0; const st = { e: [], z: [] }, ok = woerter.every((w) => {
+        if (/^\d+([.,]\d{1,2})?$/.test(w) && betrag.replace(/\./g, '').startsWith(w.replace('.', ','))) { summe += 90; return true; }
+        let best = null, wo = '';
+        for (const f of ['e', 'z', 'k']) { const x = finde(w, felder[f]); if (x && (!best || x.p + (f === 'e' ? 10 : 0) > best.p)) { best = { ...x, p: x.p + (f === 'e' ? 10 : 0) }; wo = f; } }
+        if (!best) return false;
+        summe += best.p; if (st[wo]) st[wo].push(...best.stellen); return true;
+      });
+      if (ok) liste.push({ u, p: summe, st });
+    }
+    return liste.sort((a, b) => b.p - a.p || (a.u.d < b.u.d ? 1 : -1));
+  }
+  const haeufige = () => { const n = {}; (D.buchungen || []).forEach((u) => { if (u.e) n[u.e] = (n[u.e] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 8); };
+  const letzteSuchen = () => { try { return JSON.parse(localStorage.getItem('fc-suchen')) || []; } catch (x) { return []; } };
+  const chips = (titel, liste) => liste.length ? '<span class="titel-zeile">' + titel + '</span><div class="vorschlaege">' + liste.map((t) => '<button type="button" class="vorschlag" data-vorschlag="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' : '';
+  function sucheZeigen() {
+    const q = suche.querySelector('input').value.trim(), box = document.getElementById('such-inhalt');
+    if (!q) { box.innerHTML = chips('Zuletzt gesucht', letzteSuchen()) + chips('Häufige Empfänger', haeufige()); treffer = []; return; }
+    treffer = suchen(q);
+    if (!treffer.length) {
+      const nq = norm(q).join(''), namen = [...new Set((D.buchungen || []).map((u) => u.e).filter(Boolean))]
+        .map((n) => [n, abstand(nq, norm(n).join('').slice(0, nq.length + 2))]).sort((a, b) => a[1] - b[1]).slice(0, 3).map((x) => x[0]);
+      box.innerHTML = '<p class="leer" style="padding:16px 12px 4px">Keine Buchung passt zu „' + esc(q) + '“. Versuch einen Teil des Namens oder einen Betrag wie 13,99.</p>' + chips('Meintest du', namen);
+      return;
+    }
+    const namen = [...new Set(treffer.slice(0, 40).map((t) => t.u.e).filter(Boolean))].slice(0, 5);
+    box.innerHTML = (namen.length > 1 ? chips('Empfänger', namen) : '') + '<span class="titel-zeile">' + treffer.length + (treffer.length === 1 ? ' Buchung' : ' Buchungen') + (treffer.length > 50 ? ', die besten 50' : '') + '</span>'
+      + '<ul class="treffer" role="listbox" aria-label="Treffer">' + treffer.slice(0, 50).map(({ u, st }, i) => '<li role="option" id="t' + i + '"><span class="stark">' + (u.e ? hebeHervor(u.e, st.e) : hebeHervor(u.z.slice(0, 60), st.z)) + '</span>'
+        + '<span class="r ' + (u.b > 0 ? 'plus' : 'stark') + '">' + (u.b > 0 ? eur.format(u.b) : minus(u.b)) + '</span>'
+        + '<span class="neben" style="grid-column:1/-1">' + datumDe(u.d) + ' · ' + esc(u.k) + (u.z && u.e ? ' · ' + hebeHervor(u.z, st.z) : '') + '</span></li>').join('') + '</ul>';
+  }
+  function sucheAuf(text, von) {
+    sucheVon = document.activeElement;
+    suche.innerHTML = '<div class="such-zeile">' + icon('suche') + '<input type="search" placeholder="Empfänger, Verwendungszweck oder Betrag" aria-label="Suchbegriff" autocomplete="off" spellcheck="false"><button type="button" class="x" data-schliessen aria-label="Suche schließen">' + icon('x') + '</button></div><div id="such-inhalt" style="overflow-y:auto;padding-bottom:8px"></div>';
+    auf(schleier); auf(suche, von || app.querySelector('[data-suche]'));
+    const inp = suche.querySelector('input');
+    inp.value = text || ''; inp.focus(); sucheZeigen();
+  }
+  function sucheZu() {
+    if (!offen(suche)) return;
+    const q = suche.querySelector('input').value.trim();
+    if (q && treffer.length) try { localStorage.setItem('fc-suchen', JSON.stringify([q, ...letzteSuchen().filter((x) => x !== q)].slice(0, 5))); } catch (x) {}
+    zu(suche); schleierPruefen(); sucheVon?.focus({ preventScroll: true });
+  }
+  suche.addEventListener('input', () => { clearTimeout(sucheTimer); sucheTimer = setTimeout(sucheZeigen, 80); });
+  suche.addEventListener('click', (e) => {
+    if (e.target.closest('[data-schliessen]')) return sucheZu();
+    const v = e.target.closest('[data-vorschlag]');
+    if (v) { const inp = suche.querySelector('input'); inp.value = v.dataset.vorschlag; inp.focus(); sucheZeigen(); }
+  });
+  suche.addEventListener('keydown', (e) => {
+    const li = [...suche.querySelectorAll('.treffer li')];
+    if (!li.length || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    e.preventDefault();
+    const i = li.findIndex((x) => x.classList.contains('aktiv')), n = Math.max(0, Math.min(li.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    li.forEach((x, j) => x.classList.toggle('aktiv', j === n)); li[n].scrollIntoView({ block: 'nearest' });
+    suche.querySelector('input').setAttribute('aria-activedescendant', li[n].id);
+  });
+  document.addEventListener('click', (e) => { const k = e.target.closest('[data-suche]'); if (k) sucheAuf('', k); });
+  document.addEventListener('keydown', (e) => {
+    const tippt = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    if (((e.key === '/' && !tippt) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && !offen(suche) && D) { e.preventDefault(); sucheAuf(); }
+    if (e.key === 'Escape' && !feld) { if (offen(suche)) sucheZu(); else if (bearbeitet != null && !offen(mehr)) editZu(); }
+  });
+
+  // ---------- Auswahlmenü (Kategorien) ----------
+  const liste = document.getElementById('auswahl'), schleier = document.getElementById('schleier');
+  let feld = null, aktiv = 0;
+  schleier.addEventListener('click', () => { if (!feld) { sucheZu(); spracheZu(); } });
+  const schleierPruefen = () => (offen(suche) || offen(mehr) || (feld && handy()) || (offen(sprache) && handy())) ? auf(schleier) : zu(schleier);
+  const handy = () => window.matchMedia('(max-width: 599px)').matches;
+  const markiere = (i) => {
+    const li = liste.querySelectorAll('[role=option]');
+    aktiv = (i + li.length) % li.length;
+    li.forEach((x, j) => x.classList.toggle('aktiv', j === aktiv));
+    li[aktiv].scrollIntoView({ block: 'nearest' });
+  };
+  function optionen(knopf) {
+    const art = knopf.dataset.art, box = knopf.closest('[data-box]');
+    if (art === 'stil') return { titel: 'Bewegungsstil', liste: STILE.map((x) => [x[0], x[1], x[2]]), gewaehlt: DS.stil || 'ruhig' };
+    if (art === 'gruss') return { titel: 'Begrüßung beim Öffnen', liste: GRUESSE.map((g) => [g[0], g[1], g[2]]), gewaehlt: DS.gruss || '' };
+    if (art === 'monat') return { titel: 'Monat wählen', liste: D.verlauf.map((m, i) => [i, mJahr(m.monat)]).reverse(), gewaehlt: String(ringIndex()) };
+    if (art === 'vertrag') return { titel: 'Welchen Vertrag hast du gekündigt?', liste: aktive().map((v) => [v.zeile, v.anbieter + ', ' + eur.format(v.betrag)]), gewaehlt: box.dataset.wert || '' };
+    return { titel: box.dataset.titel, liste: D.kategorien.map((k) => [k, k]), gewaehlt: box.dataset.wert || '' };
+  }
+  function oeffne(knopf) {
+    feld = knopf;
+    const o = optionen(knopf);
+    liste.setAttribute('aria-label', o.titel);
+    liste.innerHTML = '<li class="titel" aria-hidden="true">' + esc(o.titel) + '</li>'
+      + o.liste.map(([w, t, n]) => '<li role="option" data-wert="' + esc(w) + '" aria-selected="' + (String(w) === o.gewaehlt) + '">' + (n ? '<span>' + esc(t) + '<span class="neben"' + (/[\u0600-\u06ff]/.test(n) ? ' lang="ar" dir="rtl"' : '') + '>' + esc(n) + '</span></span>' : esc(t)) + '</li>').join('');
+    liste._anim?.cancel(); liste._zu = false; liste.hidden = false;
+    if (!handy()) {
+      const r = knopf.getBoundingClientRect(), h = liste.offsetHeight;
+      liste.style.left = Math.min(r.left, window.innerWidth - liste.offsetWidth - 8) + 'px';
+      liste.style.top = (r.bottom + 4 + h > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+    } else auf(schleier);
+    liste.hidden = true; auf(liste, knopf);
+    knopf.setAttribute('aria-expanded', 'true');
+    const idx = o.liste.findIndex(([w]) => String(w) === o.gewaehlt);
+    markiere(idx < 0 ? 0 : idx);
+    liste.focus({ preventScroll: true });
+  }
+  function schliesse(zurueck) {
+    if (!feld) return;
+    zu(liste);
+    feld.setAttribute('aria-expanded', 'false');
+    if (zurueck) feld.focus({ preventScroll: true });
+    feld = null;
+    schleierPruefen();
+  }
+  // Auswahl übernehmen. Gespeichert wird erst mit dem Knopf daneben (Zuordnen, Bestätigen, Als gekündigt eintragen).
+  function waehle(o) {
+    const k = feld;
+    schliesse(true);
+    if (k.dataset.art === 'stil' || k.dataset.art === 'gruss') {
+      const art = k.dataset.art, w = o.dataset.wert;
+      if (w === (DS[art] || (art === 'stil' ? 'ruhig' : ''))) return;
+      designSetzen({ ...DS, [art]: w }, art === 'stil' ? 'Bewegungsstil: ' + STILE.find((x) => x[0] === w)[1] + '.' : w ? 'Begrüßung eingeschaltet.' : 'Begrüßung ausgeschaltet.').then(() => { app.querySelector('[data-art=' + art + ']')?.focus({ preventScroll: true }); if (art === 'gruss') begruessen(); });
+      return;
+    }
+    if (k.dataset.art === 'monat') { if (+o.dataset.wert !== ringIndex()) richtung = +o.dataset.wert > ringIndex() ? 'vor' : 'zurueck'; ringI = +o.dataset.wert; zeigen(true).then(() => app.querySelector('[data-art=monat]')?.focus({ preventScroll: true })); return; }
+    const box = k.closest('[data-box]');
+    box.dataset.wert = o.dataset.wert; k.textContent = o.textContent; k.classList.add('gewaehlt');
+    const b = box.querySelector('.knopf[data-aktion]');
+    if (b) b.disabled = false;
+  }
+  const wahlKlick = (e) => {
+    const k = e.target.closest('.wahl-knopf');
+    if (!k) return;
+    e.stopPropagation();
+    feld === k ? schliesse(true) : (schliesse(false), oeffne(k));
+  };
+  app.addEventListener('click', wahlKlick);
+  app.addEventListener('keydown', (e) => {
+    if (e.target.matches('.wahl-knopf') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); oeffne(e.target); }
+  });
+  liste.addEventListener('click', (e) => { const o = e.target.closest('[role=option]'); if (o) waehle(o); });
+  liste.addEventListener('mousemove', (e) => { const o = e.target.closest('[role=option]'); if (o) markiere([...liste.querySelectorAll('[role=option]')].indexOf(o)); });
+  liste.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); markiere(aktiv + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); markiere(aktiv - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehle(liste.querySelectorAll('[role=option]')[aktiv]); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); schliesse(true); }
+  });
+
+  // ---------- Maus: Hauptknopf neigt sich zur Maus (max. 10 px), Licht-Spot auf klickbaren Karten (R3) ----------
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    let magnet = null;
+    document.addEventListener('pointermove', (e) => {
+      const b = e.target.closest?.('.knopf.primaer:not(:disabled)');
+      if (magnet && magnet !== b) { magnet.style.translate = ''; magnet = null; }
+      const k = e.target.closest?.('.stapel a.karte');
+      if (k) { const r = k.getBoundingClientRect(); k.style.setProperty('--lx', (e.clientX - r.left) + 'px'); k.style.setProperty('--ly', (e.clientY - r.top) + 'px'); }
+      if (!b || ruhig()) return;
+      const r = b.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - .5, dy = (e.clientY - r.top) / r.height - .5;
+      b.style.translate = (dx * 20).toFixed(1) + 'px ' + (dy * 12).toFixed(1) + 'px'; magnet = b;
+    }, { passive: true });
+    document.addEventListener('pointerout', (e) => { const k = e.target.closest?.('.stapel a.karte'); if (k && !k.contains(e.relatedTarget)) { k.style.removeProperty('--lx'); k.style.removeProperty('--ly'); } }, { passive: true });
+  }
+
+  // ---------- Mehr-Menü (Handy) ----------
+  const mehr = document.getElementById('mehr');
+  function mehrZu() { if (offen(mehr)) { zu(mehr); schleierPruefen(); document.getElementById('mehr-knopf').setAttribute('aria-expanded', 'false'); } }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#mehr-knopf')) {
+      e.stopPropagation();
+      if (offen(mehr)) return mehrZu();
+      auf(schleier); auf(mehr, e.target.closest('#mehr-knopf')); e.target.closest('#mehr-knopf').setAttribute('aria-expanded', 'true');
+      return;
+    }
+    if (feld && !liste.contains(e.target)) schliesse(false);
+    if (offen(mehr) && !mehr.contains(e.target)) mehrZu();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') mehrZu(); });
+  window.addEventListener('resize', () => { schliesse(false); pillen(true); });
+  window.addEventListener('scroll', () => { if (!handy()) schliesse(false); }, { passive: true });
+
+
+  // ---------- Sprachsteuerung ----------
+  // Die Spracherkennung des Browsers macht aus Sprache Text (kostenlos). Was gemeint ist, erkennt dieser Code selbst, ohne KI und ohne Kosten.
+  const sprache = document.getElementById('sprache');
+  const Erkenner = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const BEISPIELE = ['Wie viel ist übrig?', 'Nächste Zahlung', 'Wie viel für Lebensmittel?', 'Zeig Verträge', 'Suche Funkfix', 'Nächster Monat'];
+  const SEITEN_WORTE = [['uebersicht', /übersicht|uebersicht|startseite|\bstart\b/], ['vertraege', /verträge|vertraege|vertrag/], ['fixkosten', /fixkosten|fixe kosten/], ['ausgaben', /ausgaben/],
+    ['versicherungen', /versicherung/], ['arbeit', /arbeit|gehalt|lohn|abrechnung/], ['sparen', /sparen|ersparnis/], ['rechner', /rechner|allein wohnen/], ['pruefen', /prüfen|pruefen/], ['einstellungen', /einstellung/]];
+  const MONATSWORTE = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+  let erkenner = null, hoertZu = false, gehoert = '', sprachVon = null;
+
+  // Monat im Satz finden: „im Oktober“, „Oktober 2025“, „letzten Monat“, „diesen Monat“. Ergebnis 'JJJJ-MM' oder null.
+  function monatImSatz(t) {
+    const alle = D.verlaufAlle || D.verlauf, letzter = D.verlauf[D.verlauf.length - 1];
+    if (/(diese[nm]?|aktuelle[nm]?|laufende[nm]?) monat/.test(t)) return D.laufenderMonat?.monat || null;
+    if (/(letzte[nm]?|vorige[nm]?|vergangene[nm]?) monat|vormonat/.test(t)) return letzter?.monat || null;
+    const i = MONATSWORTE.findIndex((m) => new RegExp('\\b' + m + '\\b').test(t.replace('maerz', 'märz')));
+    if (i < 0) return null;
+    const j = t.match(/\b(20\d\d)\b/), mm = String(i + 1).padStart(2, '0');
+    if (j) return j[1] + '-' + mm;
+    const treffer = alle.filter((m) => m.monat.endsWith('-' + mm)).pop();
+    return treffer ? treffer.monat : null;
+  }
+  const monatDaten = (ym) => (D.verlaufAlle || D.verlauf).find((m) => m.monat === ym) || (D.laufenderMonat?.monat === ym ? D.laufenderMonat : null);
+  const heuteIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+  // Antwort auf eine Frage, oder null wenn es keine bekannte Frage ist
+  function beantworte(t) {
+    const ym = monatImSatz(t), m = ym ? monatDaten(ym) : D.verlauf[D.verlauf.length - 1], wann = m ? (ym === D.laufenderMonat?.monat ? 'Diesen Monat' : 'Im ' + mJahr(m.monat)) : '';
+    if (ym && !m) return { text: 'Für ' + mJahr(ym) + ' habe ich keine Buchungen.' };
+    if (/übrig|uebrig|bleibt/.test(t) && m) {
+      const o = m.einnahmen - m.fix - m.variabel;
+      return { text: o >= 0 ? wann + ' sind ' + eur.format(o) + ' übrig geblieben.' : wann + ' hast du ' + eur.format(-o) + ' mehr ausgegeben als verdient.' };
+    }
+    if (/(nächste|naechste)[rn]? (zahlung|abbuchung|lastschrift)|was wird (als nächstes|bald) abgebucht/.test(t)) {
+      const h = heuteIso(), p = D.prognose.posten.find((x) => x.datum >= h);
+      return { text: p ? 'Als Nächstes: ' + p.name + ' am ' + datumDe(p.datum) + ', ' + eur.format(p.betrag) + '.' : 'Gerade ist keine Zahlung geplant oder erkannt.' };
+    }
+    if (/(kann ich|könnte ich|würde ich) .*sparen|spare ich|kündigen|ersparnis/.test(t)) {
+      const w = aktive().filter((v) => v.kuendbar && v.bewertung === 'unwichtig'), x = w.reduce((s, v) => s + v.proMonat, 0);
+      return { text: w.length ? 'Wenn du ' + w.map((v) => v.anbieter).join(' und ') + ' kündigst, sparst du ' + eur.format(x) + ' pro Monat.' : 'Du hast noch keinen Vertrag als unwichtig markiert. Das geht auf der Seite „Sparen“.' };
+    }
+    const kat = (D.kategorien || []).filter((k) => k !== 'Unkategorisiert').find((k) => k.toLowerCase().split(/[^a-zäöüß]+/).some((w) => w.length > 3 && t.includes(w)));
+    if (kat && /(wie ?viel|ausgegeben|bezahlt|kosten|für|fuer)/.test(t) && m) {
+      const summe = D.buchungen.filter((b) => b.k === kat && b.d.slice(0, 7) === m.monat).reduce((s, b) => s - b.b, 0);
+      return { text: wann + ' hast du für ' + kat + ' ' + eur.format(summe) + ' ausgegeben.' };
+    }
+    if (/(netto|gehalt|verdien|einkommen|lohn)/.test(t)) {
+      return { text: ym && m ? wann + ' kamen ' + eur.format(m.einnahmen) + ' aufs Konto.' : 'Dein Nettogehalt liegt im Schnitt bei ' + eur.format(D.nettoSchnitt) + ' pro Monat, gerechnet über die letzten 12 Monate.' };
+    }
+    if (/(verträge|vertraege|fixkosten|abos)/.test(t) && /(wie ?viel|kosten|zahle|summe)/.test(t)) {
+      const a = aktive();
+      return { text: 'Deine ' + a.length + ' aktiven Verträge kosten zusammen ' + eur.format(a.reduce((s, v) => s + v.proMonat, 0)) + ' pro Monat.' };
+    }
+    if (/(ausgegeben|ausgaben)/.test(t) && m) return { text: wann + ' hast du ' + eur.format(m.fix + m.variabel) + ' ausgegeben: ' + eur.format(m.fix) + ' fix und ' + eur.format(m.variabel) + ' variabel.' };
+    if (/(offen|prüfen|pruefen|zu tun)/.test(t)) return { text: D.pruefen.length ? 'Es warten ' + D.pruefen.length + ' Punkte auf dich.' : 'Alles erledigt, nichts offen.' };
+    return null;
+  }
+
+  function verstehe(roh) {
+    const t = roh.toLowerCase().replace(/[.,!?„“"]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return { text: '' };
+    const frage = /\b(wie ?viel|wieviel|was|wann|welche|wie hoch|habe ich|hab ich|bleibt)\b/.test(t) || /\?\s*$/.test(roh);
+    if (/hilfe|was kann ich|befehle/.test(t)) return { text: 'Du kannst Seiten öffnen („Zeig Verträge“), suchen („Suche Funkfix“), Monate wechseln („Nächster Monat“) und fragen, zum Beispiel „Wie viel ist übrig?“, „Nächste Zahlung“ oder „Wie viel für Lebensmittel im Oktober?“.' };
+    if (/rückgängig|rueckgaengig/.test(t)) {
+      const b = document.querySelector('#meldung:not([hidden]) button');
+      return b ? { text: 'Rückgängig gemacht.', tun: () => b.click() } : { text: 'Gerade gibt es nichts zum Rückgängigmachen.' };
+    }
+    if (/\b(dunkel|dunkler|nachtmodus|dark)\b/.test(t)) return { text: 'Dunkles Farbschema.', tun: () => designSetzen({ ...DS, theme: 'dark' }, 'Farbschema geändert.') };
+    if (/\b(hell|heller|tagmodus|light)\b/.test(t)) return { text: 'Helles Farbschema.', tun: () => designSetzen({ ...DS, theme: 'light' }, 'Farbschema geändert.') };
+    const s = t.match(/^(?:bitte )?(?:such|suche|finde|zeig mir buchungen von)\s+(?:nach\s+)?(.+)/);
+    if (s) return { text: 'Ich suche „' + s[1] + '“.', tun: () => sucheAuf(s[1]) };
+    const ring = (i) => () => { if (location.hash !== '#uebersicht') location.hash = '#uebersicht'; richtung = i > ringIndex() ? 'vor' : 'zurueck'; ringI = i; zeigen(true); };
+    if (!frage && /(nächste[rn]?|naechste[rn]?) monat|monat danach/.test(t)) return ringIndex() < D.verlauf.length - 1 ? { text: mJahr(D.verlauf[ringIndex() + 1].monat) + '.', tun: ring(ringIndex() + 1) } : { text: 'Das ist schon der neueste Monat.' };
+    if (!frage && /(vorige[rn]?|vorherige[rn]?) monat|monat davor/.test(t)) return ringIndex() > 0 ? { text: mJahr(D.verlauf[ringIndex() - 1].monat) + '.', tun: ring(ringIndex() - 1) } : { text: 'Weiter zurück geht es im Ring nicht.' };
+    const antwort = beantworte(t);
+    if (antwort && (frage || !SEITEN_WORTE.some(([, re]) => re.test(t)))) return antwort;
+    const ym = monatImSatz(t), i = ym ? D.verlauf.findIndex((m) => m.monat === ym) : -1;
+    if (i >= 0 && !SEITEN_WORTE.some(([, re]) => re.test(t))) return { text: mJahr(ym) + '.', tun: ring(i) };
+    const seite = SEITEN_WORTE.find(([, re]) => re.test(t));
+    if (seite) return { text: 'Ich öffne ' + SEITEN.find((x) => x[0] === seite[0])[1] + '.', tun: () => { location.hash = '#' + seite[0]; } };
+    if (antwort) return antwort;
+    return { text: 'Das habe ich nicht verstanden. Sag zum Beispiel „Zeig Verträge“ oder „Wie viel ist übrig?“.', suchen: roh.trim() };
+  }
+
+  function sprich(text) {
+    if (!('speechSynthesis' in window) || !text) return;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/„|“/g, '')); u.lang = 'de-DE'; speechSynthesis.speak(u); } catch (x) {}
+  }
+  const sprachStatus = (t) => { const el = document.getElementById('sprach-status'); if (el) el.textContent = t; };
+  function ausfuehren(text, gesprochen) {
+    const a = verstehe(text), box = sprache.querySelector('.sprach-antwort');
+    if (!box) return;
+    box.innerHTML = esc(a.text) + (a.suchen ? ' <button type="button" class="link" data-befehl-suche="' + esc(a.suchen) + '">Stattdessen „' + esc(a.suchen) + '“ suchen</button>' : '');
+    if (!ruhig()) box.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: WEICH });
+    if (gesprochen) sprich(a.text);
+    if (a.tun) setTimeout(() => { spracheZu(); a.tun(); }, 700);
+  }
+  function hoeren() {
+    const knopf = sprache.querySelector('[data-hoeren]');
+    if (!Erkenner || !knopf) return;
+    if (hoertZu) { erkenner.stop(); return; }
+    erkenner = new Erkenner();
+    erkenner.lang = 'de-DE'; erkenner.interimResults = true; erkenner.maxAlternatives = 1;
+    gehoert = '';
+    erkenner.onstart = () => { hoertZu = true; knopf.classList.add('hoert'); knopf.setAttribute('aria-label', 'Zuhören beenden'); sprachStatus('Ich höre zu …'); };
+    erkenner.onresult = (e) => {
+      const r = [...e.results].map((x) => x[0].transcript).join('');
+      const z = document.getElementById('sprach-text'); if (z) z.textContent = '„' + r + '“';
+      if (e.results[e.results.length - 1].isFinal) gehoert = r;
+    };
+    erkenner.onerror = (e) => {
+      sprachStatus(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Das Mikrofon ist hier gesperrt. Tippe den Befehl unten ein.'
+        : e.error === 'no-speech' ? 'Ich habe nichts gehört. Tippe auf das Mikrofon und sprich.' : 'Spracherkennung gerade nicht möglich. Tippe den Befehl unten ein.');
+    };
+    erkenner.onend = () => {
+      hoertZu = false; knopf.classList.remove('hoert'); knopf.setAttribute('aria-label', 'Zuhören starten');
+      if (gehoert) { sprachStatus('Verstanden'); ausfuehren(gehoert, true); gehoert = ''; }
+      else if (document.getElementById('sprach-status')?.textContent === 'Ich höre zu …') sprachStatus('Tippe auf das Mikrofon und sprich.');
+    };
+    try { erkenner.start(); } catch (x) { sprachStatus('Spracherkennung gerade nicht möglich. Tippe den Befehl unten ein.'); }
+  }
+  function spracheAuf(von) {
+    if (offen(sprache)) return spracheZu();
+    sprachVon = von || document.activeElement;
+    sprache.innerHTML = '<div class="sprach-kopf"><button type="button" class="mikro-gross" data-hoeren aria-label="Zuhören starten"' + (Erkenner ? '' : ' disabled') + '>' + icon('mikro') + '</button>'
+      + '<div><span class="stark" id="sprach-status">' + (Erkenner ? 'Tippe auf das Mikrofon und sprich.' : 'Sprechen geht in diesem Browser nicht. Tippe den Befehl.') + '</span><span class="neben" id="sprach-text"></span></div>'
+      + '<button type="button" class="x" data-schliessen aria-label="Schließen">' + icon('x') + '</button></div>'
+      + '<form class="sprach-form"><input class="feld" name="befehl" placeholder="Oder tippen, z. B. „Zeig Verträge“" aria-label="Befehl eingeben" autocomplete="off" enterkeyhint="go"></form>'
+      + '<div class="sprach-antwort" aria-live="polite"></div>'
+      + '<div><div class="label" style="margin-bottom:8px">Zum Beispiel</div><div class="vorschlaege">' + BEISPIELE.map((b) => '<button type="button" class="vorschlag" data-befehl="' + esc(b) + '">' + esc(b) + '</button>').join('') + '</div></div>';
+    sprache._anim?.cancel(); sprache._zu = false; sprache.hidden = false;
+    if (!handy() && von) {
+      const r = von.getBoundingClientRect();
+      sprache.style.top = r.bottom + 8 + 'px';
+      sprache.style.left = Math.max(8, Math.min(r.right - sprache.offsetWidth, innerWidth - sprache.offsetWidth - 8)) + 'px';
+    }
+    sprache.hidden = true; auf(sprache, von); schleierPruefen();
+    if (Erkenner) hoeren(); else sprache.querySelector('input').focus();
+  }
+  function spracheZu() {
+    if (!offen(sprache)) return;
+    if (hoertZu) erkenner.abort();
+    zu(sprache); schleierPruefen();
+    if (sprachVon?.isConnected) sprachVon.focus({ preventScroll: true });
+  }
+  document.addEventListener('click', (e) => {
+    const k = e.target.closest('[data-sprache]');
+    if (k) { e.stopPropagation(); return spracheAuf(k); }
+    if (!sprache.contains(e.target) && offen(sprache) && !e.target.closest('#schleier')) spracheZu();
+  });
+  sprache.addEventListener('click', (e) => {
+    if (e.target.closest('[data-schliessen]')) return spracheZu();
+    if (e.target.closest('[data-hoeren]')) return hoeren();
+    const b = e.target.closest('[data-befehl]');
+    if (b) { sprache.querySelector('input').value = b.dataset.befehl; return ausfuehren(b.dataset.befehl, false); }
+    const s = e.target.closest('[data-befehl-suche]');
+    if (s) { spracheZu(); sucheAuf(s.dataset.befehlSuche); }
+  });
+  sprache.addEventListener('submit', (e) => { e.preventDefault(); const v = e.target.elements.befehl.value; if (v.trim()) ausfuehren(v, false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && offen(sprache)) spracheZu(); });
+
+  // Zum Aktualisieren ganz oben herunterziehen (Skill handy-design, Regel 9). Nur Touch, nur wenn nichts anderes offen ist.
+  const zieher = document.createElement('div');
+  zieher.className = 'ziehen'; zieher.setAttribute('aria-hidden', 'true'); zieher.innerHTML = icon('fixkosten');
+  document.body.appendChild(zieher);
+  let zY = null, zD = 0, zLaedt = false;
+  const zFrei = (t) => D && window.top === window && document.documentElement.scrollHeight > innerHeight && !t.closest('.sprache, .auswahl, .suche, .gruss, .schleier, [data-diagramm], input, textarea, select') && !document.querySelector('.schleier:not([hidden])');
+  const zZurueck = () => { zieher.style.transition = 'translate .24s ' + WEICH + ', opacity .24s'; zieher.style.translate = ''; zieher.style.opacity = ''; zieher.style.rotate = ''; zieher.classList.remove('laedt'); };
+  addEventListener('touchstart', (e) => { zD = 0; zY = scrollY <= 0 && !zLaedt && e.touches.length === 1 && zFrei(e.target) ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (zY == null) return;
+    if (scrollY > 0) { zY = null; return zZurueck(); }
+    zD = Math.max(0, e.touches[0].clientY - zY);
+    const weg = Math.min(zD / 2, 72);
+    Object.assign(zieher.style, { transition: 'none', opacity: Math.min(1, zD / 112), translate: '0 ' + (weg - 48) + 'px', rotate: (ruhig() ? 0 : zD * 2) + 'deg' });
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    if (zY == null) return;
+    zY = null;
+    if (zD / 2 < 56) return zZurueck();
+    zLaedt = true; zieher.classList.add('laedt');
+    Object.assign(zieher.style, { transition: 'translate .24s ' + WEICH, translate: '0 16px', opacity: 1 });
+    const fertig = (text) => { zLaedt = false; zZurueck(); meldung(text); };
+    if (online()) google.script.run.withSuccessHandler((d) => { neu(d); fertig('Aktualisiert.'); }).withFailureHandler((err) => fertig('Nicht aktualisiert: ' + err.message)).getDashboardData();
+    else setTimeout(() => { neu(D); fertig('Aktualisiert (Vorschau).'); }, 600);
+  }, { passive: true });
+  laden();
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
