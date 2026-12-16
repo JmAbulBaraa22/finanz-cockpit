@@ -809,7 +809,7 @@
     app.innerHTML = '<div class="seite"><header class="kopf"><div><h1>Verbinden</h1><p>Einmalig: Verbinde die App mit deinem Google Sheet. Beides bleibt nur auf diesem Gerät.</p></div></header>'
       + karte('', '<form class="app-form" data-form="app" style="display:grid;gap:16px;max-width:560px">'
       +   '<label class="feldgruppe"><span>Adresse der Web-App</span><input class="feld" name="url" type="url" required inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(c.url || '') + '"></label>'
-      +   '<label class="feldgruppe"><span>App-Schlüssel</span><input class="feld" name="schluessel" required autocomplete="off" spellcheck="false" placeholder="Einfacher: im Sheet Finanz-Cockpit › Handy verbinden"></label>'
+      +   '<label class="feldgruppe"><span>App-Schlüssel</span><input class="feld" name="schluessel"' + (c.schluessel ? '' : ' required') + ' autocomplete="off" spellcheck="false" placeholder="' + (c.schluessel ? 'Gespeichert ✓ (leer lassen)' : 'Einfacher: im Sheet Finanz-Cockpit › Handy verbinden') + '"></label>'
       +   (fehler ? '<p class="minus" role="alert">' + esc(fehler) + '</p>' : '')
       +   '<div><button class="knopf primaer" type="submit">Verbinden</button></div></form>') + '</div>';
     app.querySelector('[name=' + (c.url ? 'schluessel' : 'url') + ']').focus();
@@ -818,7 +818,7 @@
     const f = e.target.closest('[data-form=app]');
     if (!f) return;
     e.preventDefault();
-    const url = f.elements.url.value.trim(), schluessel = f.elements.schluessel.value.trim();
+    const url = f.elements.url.value.trim(), schluessel = f.elements.schluessel.value.trim() || window.FC_APP.lies().schluessel || '';
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return appEinrichten('Die Adresse muss mit https://script.google.com/ beginnen.');
     window.FC_APP.speichere({ url, schluessel });
     f.querySelector('button').disabled = true; f.querySelector('button').textContent = 'Verbinde …';
