@@ -1,14 +1,10 @@
-const CACHE = 'finanz-cockpit-202612160645';
-const HUELLE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(HUELLE)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
+// Hülle der App zuerst aus dem Speicher: sie ist sofort da, auch ohne Netz. Eine neue Version lädt im Hintergrund und gilt ab dem nächsten Öffnen.
+// Kontodaten laufen hier nie durch: nur GET an die eigene Seite und an Google Fonts.
+const CACHE = 'finanz-cockpit-eaa36aa36de0', SCHRIFT = 'finanz-cockpit-schrift', HUELLE = ["./","index.html","manifest.webmanifest","textur.webp","icon-192.png","icon-512.png","apple-touch-icon.png","bilder/bluete-1.webp","bilder/bluete-2.webp","bilder/bluete-3.webp","bilder/bluete-4.webp","bilder/blueten.webp","bilder/finsternis.webp","bilder/mond.webp","bilder/motiv-mond.webp","bilder/motiv-silber.webp","bilder/motiv-welle.webp","bilder/motiv-wolken.webp","bilder/wald.webp","bilder/welle.webp","bilder/wolken.webp"];
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(HUELLE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => ![CACHE, SCHRIFT].includes(n)).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET') return;
-  if (u.origin === location.origin) {
-    // Erst Netz (neue Version), sonst Speicher
-    e.respondWith(fetch(e.request).then((r) => { const k = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, k)); return r; }).catch(() => caches.match(e.request).then((r) => r || caches.match('index.html'))));
-  } else if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
-    e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).then((n) => { const k = n.clone(); caches.open(CACHE).then((c) => c.put(e.request, k)); return n; })));
-  }
+  const u = new URL(e.request.url); if (e.request.method !== 'GET') return;
+  if (u.origin === location.origin) e.respondWith(caches.open(CACHE).then((c) => c.match(e.request.mode === 'navigate' ? 'index.html' : e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
+  else if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) e.respondWith(caches.open(SCHRIFT).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((n) => { if (n.ok || n.type === 'opaque') c.put(e.request, n.clone()); return n; }))));
 });
