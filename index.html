@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src data:; connect-src https://script.google.com https://script.googleusercontent.com https://xaus.com https://api.gold-api.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#040404">
 <title>Finanz-Cockpit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23040404'/%3E%3Cpath d='M8 22V14M16 22V8M24 22v-5' stroke='%23E1B27A' stroke-width='3.5'/%3E%3C/svg%3E">
@@ -25,14 +25,14 @@
   --grund: #0F0F0F; --karte: #111212; --hoch: #1B1B1B; --vorn: #2E2E2D; --licht: #1A1916; --dunkel: #030303;
   --linie: #FFFFFF12; --linie-stark: #FFFFFF26; --feldrand: #7A7873;
   --text: #F2F0EC; --text-2: #CCC9C3; --text-3: #A8A59F;
-  --gold: #E1B27A; --auf-gold: #1C1408; --grau: #666763; --grau-hell: #A0744A; --vergleich: #B5B3AE; --rot: #F0836F;
+  --gold: #E1B27A; --auf-gold: #1C1408; --grau: #666763; --grau-hell: #A0744A; --vergleich: #B5B3AE; --rot: #F0836F; --rot-dunkel: #96463A;
   --metall: #D3A26A; --stiel: #B98A54; --ader: #5B4021; color-scheme: dark;
 }
 [data-stil=anthrazit] { --leiste: #040404; }
 [data-kontrast=stark] { --text-2: color-mix(in srgb, var(--text) 92%, var(--grund)); --text-3: color-mix(in srgb, var(--text) 82%, var(--grund)); --linie: color-mix(in srgb, var(--text) 24%, transparent); --linie-stark: color-mix(in srgb, var(--text) 44%, transparent); }
 * { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
-html { background: var(--grund); scroll-padding-top: 88px; }
-body { position: relative; min-height: 100vh; color: var(--text-2); font: 400 1rem/1.5 'Archivo', 'Segoe UI', system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+html { overflow-x: hidden; background: var(--grund); scroll-padding-top: 88px; }
+body { position: relative; min-height: 100vh; color: var(--text-2); font: 400 1rem/1.5 'Archivo', 'Segoe UI', system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -63,15 +63,15 @@ nav span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 nav svg { width: 24px; height: 24px; fill: none; color: color-mix(in srgb, var(--gold) 45%, var(--text)); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--gold) 45%, transparent)); stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 nav b { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: var(--gold); color: var(--auf-gold); font-size: .75rem; line-height: 20px; text-align: center; }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a4); padding: var(--a4) var(--a4) calc(var(--nav) + var(--ecke) + var(--a4)); max-width: 1088px; margin: 0 auto; }
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a4); padding: var(--a4) var(--a4) calc(var(--nav) + var(--ecke) + var(--a4)); }
 .titel { display: grid; gap: var(--a2); margin-bottom: var(--a1); }
 .titel p { max-width: 65ch; }
 .monatwahl { display: flex; align-items: center; gap: var(--a1); }
-.monatwahl :is(h1, h2, h3) { margin-right: var(--a2); min-width: min(8.6em, 100vw - 148px); } /* Platz für den längsten Monat, damit die Pfeile stehen bleiben */
+.monatwahl :is(h1, h2, h3) { margin-right: var(--a2); min-width: min(8.6em, 100vw - 160px); } /* Platz für den längsten Monat, damit die Pfeile stehen bleiben */
 .pfeil { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--rund-innen); color: var(--text-2); }
 .pfeil[disabled] { opacity: .35; cursor: default; }
 .pfeil svg, .zu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.spalten, .breit, .schmal { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a4); align-content: start; min-width: 0; }
+.spalten, .breit, .neben, .schmal { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a4); align-content: start; min-width: 0; }
 .schmal.zuerst { order: -1; }
 .karte { background: linear-gradient(180deg, color-mix(in srgb, var(--hoch) 45%, var(--karte)), var(--karte) 120px); border: 1px solid var(--linie-stark); border-radius: var(--rund); padding: var(--a4); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a3); align-content: start; min-width: 0; }
 .karte > header { display: flex; align-items: center; justify-content: space-between; gap: var(--a3); min-height: 24px; }
@@ -87,7 +87,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a4); pad
 .posten { display: grid; gap: 0; padding: 0; list-style: none; }
 .posten li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: var(--a3); min-height: 44px; }
 .posten li + li { border-top: 1px solid var(--linie); }
-.posten li:first-child { grid-template-columns: 1fr auto; }
+.posten li:not(:has(> i)) { grid-template-columns: 1fr auto; }
 .posten i { width: 12px; height: 12px; border-radius: 50%; background: var(--f); }
 .posten .zahl { color: var(--text); font-weight: 500; }
 
@@ -194,6 +194,15 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a4); pad
 table { width: 100%; border-collapse: collapse; font-size: .875rem; } th, td { padding: var(--a2) 0 var(--a2) var(--a2); text-align: right; border-top: 1px solid var(--linie); font-variant-numeric: tabular-nums; } th:first-child, td:first-child { text-align: left; padding-left: 0; } th { font-weight: 500; color: var(--text-3); } td:first-child { color: var(--text); }
 @media (max-width: 599px) { .nur-breit { display: none; } }
 
+/* Gegeben je Monat: ein Rückgang ist rot, dunkel und bekommt eine Mahnung */
+.urteil { display: flex; align-items: center; gap: var(--a2); min-height: 32px; color: var(--text); font-size: 1.125rem; line-height: 1.25; } .urteil strong { font-weight: 700; }
+.urteil svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.gaben .faellt { --gold: var(--rot); --grau-hell: var(--rot-dunkel); } .gaben u { position: absolute; left: calc(50% - 5px); bottom: calc(var(--h) + 8px); border: solid transparent; border-width: 7px 5px 0; border-top-color: var(--rot); }
+#gaben { transition: border-color var(--mittel), box-shadow var(--mittel); }
+#gaben.schlimm { border-color: var(--rot); background: linear-gradient(180deg, color-mix(in srgb, var(--rot) 20%, var(--dunkel)), var(--dunkel) 75%); box-shadow: inset 0 0 64px color-mix(in srgb, var(--rot) 14%, transparent); }
+.schlimm .urteil { color: var(--rot); font-size: 1.375rem; } .schlimm .urteil svg { stroke: var(--rot); }
+.mahnung { display: grid; gap: var(--a2); padding: var(--a4); border-radius: var(--rund-innen); background: color-mix(in srgb, var(--rot) 10%, var(--dunkel)); color: var(--text); } .mahnung [lang=ar] { font: 400 1.5rem/1.8 'Amiri', 'Traditional Arabic', 'Times New Roman', serif; }
+
 /* Rechner und Sparen */
 .rposten { display: grid; grid-template-columns: minmax(0, 1fr) 96px 44px; gap: var(--a2); align-items: center; }
 .rposten input { width: 100%; min-height: 48px; padding: 0 var(--a3); background: var(--grund); border: 1px solid var(--feldrand); border-radius: var(--rund-innen); color: var(--text); }
@@ -252,9 +261,9 @@ dialog[open]::backdrop { opacity: 1; } @starting-style { dialog[open]::backdrop 
 #meldung p { padding: var(--a2) 0; }
 
 @media (min-width: 900px) {
-  :root { --nav: 0px; --ecke: 196px; }
+  :root { --nav: 0px; --ecke: 128px; --rand-s: clamp(16px, 2.5vw, 64px); }
   .ecke { position: fixed; }
-  .kopf { max-width: 1088px; margin: 0 auto; padding: 0 var(--a4); height: 88px; justify-content: space-between; }
+  .kopf { padding: 0 var(--rand-s); height: 88px; justify-content: space-between; }
   .marke { font-size: 1.25rem; } .kopf { gap: var(--a4); } nav { margin-left: auto; } #frag { position: static; }
   nav { position: static; display: flex; gap: var(--a1); background: none; border: 0; }
   nav button { grid-auto-flow: column; align-items: center; gap: var(--a2); height: 48px; padding: 0 var(--a4); font-size: 1rem; border-radius: var(--rund-innen); }
@@ -264,17 +273,24 @@ dialog[open]::backdrop { opacity: 1; } @starting-style { dialog[open]::backdrop 
   nav button[aria-current]::before { z-index: -1; left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); background: var(--hoch); border: 1px solid var(--linie-stark); border-radius: var(--rund-innen); }
   nav svg { width: 20px; height: 20px; }
   nav b { position: static; }
-  main { padding: var(--a5) var(--a4) var(--a8); gap: var(--a5); }
+  main { padding: var(--a5) var(--rand-s) var(--a8); gap: var(--a5); }
   .spalten { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--a5); }
-  .breit, .schmal { gap: var(--a5); }
+  .spalten:has(> .neben) { grid-template-rows: auto 1fr; } .neben { grid-area: 2 / 1; } .breit { grid-area: 1 / 1; } .schmal { grid-area: 1 / 2 / span 2; }
+  .breit, .neben, .schmal { gap: var(--a5); }
   .schmal.zuerst { order: 0; }
   .karte { padding: var(--a5); }
   .gross { font-size: 3.5rem; } .gross.mittel { font-size: 2.25rem; }
   .posten { grid-template-columns: repeat(3, 1fr); gap: var(--a5); }
-  .posten li { grid-template-columns: 12px 1fr; gap: 0 var(--a2); } .posten li:first-child { grid-template-columns: 1fr; } .posten li + li { border: 0; } .posten li .zahl { grid-column: -2; font-size: 1.25rem; font-weight: 600; }
+  .posten li { grid-template-columns: 12px 1fr; gap: 0 var(--a2); } .posten li:not(:has(> i)) { grid-template-columns: 1fr; } .posten li + li { border: 0; } .posten li .zahl { grid-column: -2; font-size: 1.25rem; font-weight: 600; }
   dialog { margin: auto; width: 560px; border-radius: 16px; padding: var(--a6); translate: 0 24px; opacity: 0; } @starting-style { dialog[open] { translate: 0 24px; opacity: 0; } }
   #meldung { bottom: var(--a5); }
 }
+/* Großer Bildschirm: drei Spalten bis an den Rand, jede Karte bleibt an ihrem Platz */
+@media (min-width: 1500px) {
+  .spalten { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .spalten:has(> .neben) { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; } .neben { grid-area: 1 / 2; } .spalten:has(> .neben) > .schmal { grid-area: 1 / 3; }
+}
+.tagraster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); column-gap: var(--a7); }
 /* Bewegung: was gedrückt wird, gibt nach und federt zurück */
 :is(.knopf, .chip, .wahl button, .pfeil, .zu, nav button, .stile button) { transition: scale 200ms var(--feder), background var(--kurz), color var(--kurz); }
 :is(.knopf, .chip, .wahl button, .pfeil, .zu, nav button, .stile button):active:not([disabled]) { scale: .96; }
@@ -282,7 +298,6 @@ dialog[open]::backdrop { opacity: 1; } @starting-style { dialog[open]::backdrop 
 .geist { position: fixed; z-index: 4; margin: 0; pointer-events: none; } main.geist { z-index: 0; max-width: none; }
 .ausbreitung { position: fixed; inset: 0; z-index: 15; pointer-events: none; background: var(--grund); }
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (min-width: 900px) and (max-width: 1400px) { :root { --ecke: 128px; } }
 @media (hover: hover) { .zeile:is(button):hover strong { color: var(--gold); } .knopf:not(.haupt):hover, .chip:not([aria-pressed=true]):hover, .pfeil:not([disabled]):hover { background: var(--vorn); } .knopf.haupt:hover { background: color-mix(in srgb, var(--gold) 86%, var(--text)); } nav button:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 :root {
@@ -311,7 +326,8 @@ dialog[open]::backdrop { opacity: 1; } @starting-style { dialog[open]::backdrop 
 [data-stil=wolken] { --bild: var(--b-wolken); --lage: 66%; --leiste: #030B15; --grund: #05101D; --karte: #081726; --hoch: #0F2740; --vorn: #1F4160; --licht: #12314D; --dunkel: #020811; --linie: #CFE8FF17; --linie-stark: #CFE8FF2E; --feldrand: #6A8BA6; --text: #EDF5FB; --text-2: #C2D5E4; --text-3: #95B0C5; --gold: #A9D4F2; --hell: #F2FAFF; --auf-gold: #04182A; --grau: #3F6485; --grau-hell: #5B93BD; --vergleich: #E3DCC4; --rot: #FFA096; }
 
 /* Flächen */
-[data-szene] .stein { background: var(--bild) var(--lage) 50% / cover, var(--grund); background-blend-mode: normal; }
+/* Hinter den Seitentiteln links oben dunkler, sonst liegt Text auf der hellen Welle */
+[data-szene] .stein { background: radial-gradient(ellipse 1040px 380px at 0 72px, color-mix(in srgb, var(--grund) 90%, transparent) 55%, transparent), var(--bild) var(--lage) 50% / cover, var(--grund); background-blend-mode: normal; }
 [data-szene].ausbreitung { background: linear-gradient(color-mix(in srgb, var(--dunkel) 74%, transparent), color-mix(in srgb, var(--dunkel) 64%, transparent)), var(--bild) var(--lage) 50% / cover, var(--grund); }
 [data-szene] .stein::after { background: linear-gradient(color-mix(in srgb, var(--dunkel) 74%, transparent), color-mix(in srgb, var(--dunkel) 64%, transparent)); }
 [data-szene] #laden { background: linear-gradient(color-mix(in srgb, var(--dunkel) 60%, transparent), color-mix(in srgb, var(--dunkel) 60%, transparent)), var(--bild) var(--lage) 50% / cover, var(--grund); }
@@ -434,52 +450,61 @@ dialog[open]::backdrop { opacity: 1; } @starting-style { dialog[open]::backdrop 
 const EINNAHMEN = ['Gehalt', 'Verkäufe', 'Sonstige Einnahmen'];
 const NEUTRAL = 'Umbuchung'; // eigenes Geld auf eigenes Konto: weder Einnahme noch Ausgabe
 const OFFEN = 'Unsicher';
-const AUSGABEN = ['Supermarkt', 'Drogerie', 'Essen unterwegs', 'Tanken', 'Auto', 'Autoversicherung', 'Versicherungen', 'Wohnen', 'Energie', 'Handy und Internet', 'Abos',
-  'Online-Einkauf', 'Kleidung', 'Haushalt', 'Gesundheit', 'Bildung', 'Bahn und Bus', 'Geschäft', 'Ämter und Gebühren', 'Verein und Spenden', 'Kredite', 'Bargeld', 'Sonstiges'];
+const AUSGABEN = ['Supermarkt', 'Auto', 'Versicherungen', 'Wohnen', 'Energie', 'Internet', 'Abos', 'Online-Einkauf', 'Kleidung', 'Geschäft', 'Ämter und Gebühren', 'Familie', 'Spende', 'Zakat', 'Bargeld', 'Sonstiges'];
+// Unterkategorien stehen überall als „Auto/Tanken“. Eigene kommen in S.unter dazu.
+const UNTER = { Supermarkt: ['Drogerie'], Auto: ['Tanken', 'Werkstatt', 'Parken'], Versicherungen: ['Auto', 'Haftpflicht', 'Hausrat', 'Rechtsschutz'], 'Online-Einkauf': ['Kleidung', 'Technik', 'Möbel und Haushalt', 'Geschenke'], Sonstiges: ['Essen unterwegs', 'Haushalt', 'Gesundheit', 'Bildung', 'Bahn und Bus', 'Reisen', 'Verein', 'Kredit'] };
+const teile = (k) => { const [kat, unter = ''] = String(k).split('/'); return { kat, unter }; }, voll = (o) => o.unter ? o.kat + '/' + o.unter : o.kat, katText = (k) => String(k).replace('/', ', ');
+const pfade = (S, liste = KATEGORIEN) => liste.flatMap((k) => [k, ...new Set([...(UNTER[k] || []), ...(S.unter[k] || [])])].map((u, i) => i ? k + '/' + u : k));
 const KATEGORIEN = [...AUSGABEN, ...EINNAHMEN, NEUTRAL];
 
 // Händlerliste: Kategorie | Suchwörter. Von oben nach unten, das Genauere steht zuerst (ALDI TALK vor ALDI).
 const HAENDLER = `
-Handy und Internet|ALDI TALK,LIDL CONNECT,EDEKA SMART,TELEKOM,CONGSTAR,VODAFONE,O2,TELEFONICA,1&1,DRILLISCH,WINSIM,FREENET,KLARMOBIL,BLAU MOBILFUNK,LEBARA,LYCAMOBILE,FONIC,OTELO,SIPGATE,NETCOLOGNE,PYUR,DEUTSCHE GLASFASER
+Internet|ALDI TALK,LIDL CONNECT,EDEKA SMART,TELEKOM,CONGSTAR,VODAFONE,O2,TELEFONICA,1&1,DRILLISCH,WINSIM,FREENET,KLARMOBIL,BLAU MOBILFUNK,LEBARA,LYCAMOBILE,FONIC,OTELO,SIPGATE,NETCOLOGNE,PYUR,DEUTSCHE GLASFASER
 Abos|AMAZON PRIME,PRIME VIDEO,NETFLIX,DISNEY PLUS,GOOGLE ONE,GOOGLE STORAGE,YOUTUBE PREMIUM,ICLOUD,APPLE COM BILL,MICROSOFT 365,ADOBE,DAZN,WOW TV,RTL PLUS,AUDIBLE,OPENAI,CHATGPT,ANTHROPIC,CLAUDE AI,CANVA,MCFIT,FITX,CLEVER FIT,JOHN REED,EASYFITNESS,FITNESSPARK,FITNESSSTUDIO
 Geschäft|VELNO,EBAY SHOP,EBAY GEBUEHREN,EBAY SERVICES,SHOPIFY,STRATO,IONOS,LEXOFFICE,SEVDESK
-Tanken|ARAL,SHELL,ESSO,JET,TOTALENERGIES,TOTAL SERVICE,AGIP,ENI,OMV,AVIA,HEM TANKSTELLE,STAR TANKSTELLE,BP TANKSTELLE,RAIFFEISEN TANK,EDEKA TANKSTELLE,KAUFLAND TANKSTELLE,GLOBUS TANKSTELLE,SB TANK,ENBW MOBILITY,IONITY
+Auto/Tanken|ARAL,SHELL,ESSO,JET,TOTALENERGIES,TOTAL SERVICE,AGIP,ENI,OMV,AVIA,HEM TANKSTELLE,STAR TANKSTELLE,BP TANKSTELLE,RAIFFEISEN TANK,EDEKA TANKSTELLE,KAUFLAND TANKSTELLE,GLOBUS TANKSTELLE,SB TANK,ENBW MOBILITY,IONITY
 Supermarkt|LIDL,ALDI,REWE,EDEKA,NETTO,PENNY,KAUFLAND,NORMA,GLOBUS,WASGAU,TEGUT,ALNATURA,DENNS,HIT MARKT,FAMILA,COMBI,MARKTKAUF,SPAR EXPRESS,NAHKAUF,CAP MARKT,BIO COMPANY,MIX MARKT,PICNIC,FLINK
-Drogerie|DM,DM DROGERIE,ROSSMANN,DROGERIE MUELLER,MUELLER HANDELS,BUDNI
-Essen unterwegs|MCDONALDS,MC DONALDS,BURGER KING,KFC,SUBWAY,DOMINOS,PIZZA HUT,LIEFERANDO,TAKEAWAY COM,UBER EATS,WOLT,STARBUCKS,NORDSEE,BACKWERK,KAMPS,DITSCH
-Auto|ATU,A T U,PITSTOP,EUROMASTER,VERGOELST,TUEV,DEKRA,AUTODOC,KFZTEILE 24,ADAC,PARKSTER,EASYPARK,PAYBYPHONE,APCOA,CONTIPARK,IMO CAR WASH,MR WASH
-Haushalt|IKEA,OBI,HORNBACH,BAUHAUS,TOOM,HAGEBAU,HELLWEG,ACTION,TEDI,WOOLWORTH,POCO,ROLLER,MOEMAX,XXXLUTZ,JYSK,DEPOT,KODI,EURO SHOP
+Supermarkt/Drogerie|DM,DM DROGERIE,ROSSMANN,DROGERIE MUELLER,MUELLER HANDELS,BUDNI
+Sonstiges/Essen unterwegs|MCDONALDS,MC DONALDS,BURGER KING,KFC,SUBWAY,DOMINOS,PIZZA HUT,LIEFERANDO,TAKEAWAY COM,UBER EATS,WOLT,STARBUCKS,NORDSEE,BACKWERK,KAMPS,DITSCH
+Auto/Werkstatt|ATU,A T U,PITSTOP,EUROMASTER,VERGOELST,TUEV,DEKRA
+Auto/Parken|PARKSTER,EASYPARK,PAYBYPHONE,APCOA,CONTIPARK
+Auto|AUTODOC,KFZTEILE 24,ADAC,IMO CAR WASH,MR WASH
+Sonstiges/Haushalt|IKEA,OBI,HORNBACH,BAUHAUS,TOOM,HAGEBAU,HELLWEG,ACTION,TEDI,WOOLWORTH,POCO,ROLLER,MOEMAX,XXXLUTZ,JYSK,DEPOT,KODI,EURO SHOP
 Kleidung|H&M,C&A,ZARA,PRIMARK,KIK,TAKKO,DEICHMANN,ZALANDO,ABOUT YOU,PEEK CLOPPENBURG,TK MAXX,DECATHLON,INTERSPORT,SNIPES,FOOT LOCKER,NIKE,ADIDAS,SHEIN,VINTED
 Online-Einkauf|AMAZON,AMZN,EBAY,OTTO,TEMU,ALIEXPRESS,MEDIA MARKT,MEDIAMARKT,SATURN,CYBERPORT,ALTERNATE,NOTEBOOKSBILLIGER,ETSY,KLEINANZEIGEN,DHL,HERMES,DPD
-Bildung|THALIA,HUGENDUBEL,WELTBILD,UDEMY,COURSERA,IHK
-Bahn und Bus|DB VERTRIEB,DEUTSCHE BAHN,DEUTSCHLANDTICKET,FLIXBUS,FLIX,RNV,VRN,LUFTHANSA,RYANAIR,EUROWINGS
+Sonstiges/Bildung|THALIA,HUGENDUBEL,WELTBILD,UDEMY,COURSERA,IHK
+Sonstiges/Bahn und Bus|DB VERTRIEB,DEUTSCHE BAHN,DEUTSCHLANDTICKET,FLIXBUS,FLIX,RNV,VRN
+Sonstiges/Reisen|LUFTHANSA,RYANAIR,EUROWINGS,SUNEXPRESS,SUNEXPRES,PEGASUS,TURKISH AIRLINES,CONDOR,TUIFLY,BOOKING COM,AIRBNB
 Ämter und Gebühren|RUNDFUNK ARD ZDF,ARD ZDF,BEITRAGSSERVICE,RUNDFUNKBEITRAG,KFZ STEUER,BUNDESKASSE,ZOLLAMT,HAUPTZOLLAMT,FINANZAMT,LANDESOBERKASSE,LANDESJUSTIZKASSE,STADTKASSE,GEMEINDEKASSE,KREISVERWALTUNG,KONTOFUEHRUNG,ENTGELTABSCHLUSS
-Verein und Spenden|SPENDE,ISLAMIC RELIEF,MUSLIMEHELFEN,MUSLIME HELFEN,MOSCHEE,ROTES KREUZ,AERZTE OHNE GRENZEN,UNICEF
-Bargeld|GELDAUTOMAT,GA NR,BARGELDAUSZAHLUNG,BARGELDABHEBUNG,ATM
+Spende|SPENDE,SPENDEN,SADAQA,SADAKA,ISLAMIC RELIEF,MUSLIMEHELFEN,MUSLIME HELFEN,MOSCHEE,ROTES KREUZ,AERZTE OHNE GRENZEN,UNICEF
+Bargeld|GELDAUTOMAT,GA NR,GA IBAN,BARGELDAUSZAHLUNG,BARGELDABHEBUNG,ATM
 Wohnen|MIETE,KALTMIETE,WARMMIETE,NEBENKOSTEN,HAUSVERWALTUNG,WOHNUNGSBAU,WOHNBAU
 Energie|STADTWERKE,PFALZWERKE,EON ENERGIE,E ON ENERGIE,VATTENFALL,EPRIMO,YELLO,ENBW,GASVERSORGUNG
-Gesundheit|APOTHEKE,DOCMORRIS,SHOP APOTHEKE,ARZTPRAXIS,ZAHNARZT,ZAHNARZTPRAXIS,PRAXIS DR,OPTIKER,FIELMANN,APOLLO OPTIK,KLINIKUM
+Sonstiges/Gesundheit|APOTHEKE,DOCMORRIS,SHOP APOTHEKE,ARZTPRAXIS,ZAHNARZT,ZAHNARZTPRAXIS,PRAXIS DR,OPTIKER,FIELMANN,APOLLO OPTIK,KLINIKUM
 `.trim().split('\n').flatMap((z, i) => { const [kat, w] = z.split('|'); return w.split(',').map((wort) => ({ kat, wort, name: true })); });
 // Allgemeine Wörter für kleine Läden, die in keiner Liste stehen. Hier bleibt der Name aus dem Kontoauszug.
 const ALLGEMEIN = `
-Tanken|TANKSTELLE,TANKSTATION,TANKHOF,AUTOHOF
+Auto/Tanken|TANKSTELLE,TANKSTATION,TANKHOF,AUTOHOF
 Supermarkt|SUPERMARKT,LEBENSMITTEL,GETRAENKEMARKT,GETRAENKE,FRISCHEMARKT,OBST,GEMUESE,METZGEREI,FLEISCHEREI,WOCHENMARKT,MARKET
-Essen unterwegs|BAECKEREI,BAECKER,BACKSHOP,BACKHAUS,RESTAURANT,IMBISS,DOENER,KEBAP,KEBAB,PIZZERIA,PIZZA,GRILL,CAFE,EISCAFE,KANTINE,KIOSK,SHAWARMA,FALAFEL,BISTRO
-Auto|WERKSTATT,AUTOHAUS,REIFEN,KFZ TEILE,WASCHPARK,WASCHSTRASSE,PARKHAUS,PARKRAUM,PARKPLATZ
-Haushalt|BAUMARKT,MOEBEL,MOEBELHAUS
+Sonstiges/Essen unterwegs|BAECKEREI,BAECKER,BACKSHOP,BACKHAUS,RESTAURANT,IMBISS,DOENER,KEBAP,KEBAB,PIZZERIA,PIZZA,GRILL,CAFE,EISCAFE,KANTINE,KIOSK,SHAWARMA,FALAFEL,BISTRO
+Auto/Werkstatt|WERKSTATT,AUTOHAUS,REIFEN
+Auto/Parken|PARKHAUS,PARKRAUM,PARKPLATZ
+Auto|KFZ TEILE,WASCHPARK,WASCHSTRASSE
+Sonstiges/Haushalt|BAUMARKT,MOEBEL,MOEBELHAUS
 Kleidung|MODEHAUS,SCHUHE,SCHUHHAUS,TEXTIL
-Bildung|BUCHHANDLUNG,BUCHLADEN,BUECHER,SPRACHSCHULE
-Gesundheit|OPTIK,PHYSIOTHERAPIE,SANITAETSHAUS
-Verein und Spenden|VEREIN,FOERDERVEREIN,E V
+Sonstiges/Bildung|BUCHHANDLUNG,BUCHLADEN,BUECHER,SPRACHSCHULE
+Sonstiges/Gesundheit|OPTIK,PHYSIOTHERAPIE,SANITAETSHAUS,DR MED,MED DENT,ARZT,HAUSARZT,ZAHNMEDIZIN,KRANKENHAUS
+Sonstiges/Verein|VEREIN,FOERDERVEREIN,E V
 Abos|FITNESS,ABONNEMENT,MITGLIEDSBEITRAG
-Kredite|DARLEHEN,DARLEHENSRATE,KREDITRATE,RATENKREDIT
+Sonstiges/Kredit|DARLEHEN,DARLEHENSRATE,KREDITRATE,RATENKREDIT
 `.trim().split('\n').flatMap((z) => { const [kat, w] = z.split('|'); return w.split(',').map((wort) => ({ kat, wort })); });
 const VERSICHERER = ['HUK', 'HUK COBURG', 'HUK 24', 'ALLIANZ', 'AXA', 'ERGO', 'DEVK', 'LVM', 'R V', 'RUV', 'GENERALI', 'COSMOSDIREKT', 'VHV', 'DEBEKA', 'SIGNAL IDUNA', 'ZURICH', 'GOTHAER', 'HDI', 'NUERNBERGER', 'BARMENIA', 'WUERTTEMBERGISCHE', 'CONTINENTALE', 'ADMIRALDIREKT', 'EUROPA GO', 'VERTI', 'DA DIREKT', 'ARAG', 'VERSICHERUNG', 'VERSICHERUNGEN'];
 const NUR_AUTO = ['HUK', 'HUK COBURG', 'HUK 24', 'VERTI', 'DA DIREKT', 'ADMIRALDIREKT', 'VHV']; // ohne nähere Angabe: Autoversicherung
 const ZWISCHEN = ['PAYPAL', 'KLARNA', 'SUMUP', 'ZETTLE', 'STRIPE', 'AMAZON PAYMENTS', 'NEXI', 'LOGPAY', 'FIRST DATA'];
 // Bei diesen Kategorien ist ein fester Rhythmus Zufall und kein Vertrag.
-const NIE_VERTRAG = ['Supermarkt', 'Drogerie', 'Essen unterwegs', 'Tanken', 'Online-Einkauf', 'Kleidung', 'Haushalt', 'Bargeld', NEUTRAL, ...EINNAHMEN];
-const TYPISCH = ['Autoversicherung', 'Versicherungen', 'Wohnen', 'Energie', 'Handy und Internet', 'Abos', 'Kredite'];
+const NIE_VERTRAG = ['Supermarkt', 'Sonstiges/Essen unterwegs', 'Auto/Tanken', 'Auto/Parken', 'Online-Einkauf', 'Kleidung', 'Sonstiges/Haushalt', 'Bargeld', 'Zakat', NEUTRAL, ...EINNAHMEN];
+const TYPISCH = ['Versicherungen', 'Wohnen', 'Energie', 'Internet', 'Abos', 'Sonstiges/Kredit'];
+const steht = (liste, o) => liste.includes(o.kat) || liste.includes(voll(o));
 const TAKT = { 12: 'monatlich', 4: 'vierteljährlich', 2: 'halbjährlich', 1: 'jährlich' };
 
 const summe = (liste, f = (x) => x) => liste.reduce((s, x) => s + f(x), 0);
@@ -487,7 +512,7 @@ const summe = (liste, f = (x) => x) => liste.reduce((s, x) => s + f(x), 0);
 const norm = (s) => ' ' + String(s ?? '').toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/['’]/g, '').replace(/[^A-Z0-9]+/g, ' ').replace(/([A-Z])(?=\d)/g, '$1 ').replace(/(\d)(?=[A-Z])/g, '$1 ').trim() + ' ';
 const woerter = new Map(); // jedes Suchwort nur einmal vereinheitlichen, sonst dauern tausende Buchungen Sekunden
 const hat = (text, wort) => { let w = woerter.get(wort); if (w === undefined) woerter.set(wort, w = norm(wort)); return text.includes(w); };
-const KURZ = { DM: 'dm', JET: 'JET', ATU: 'ATU', OBI: 'OBI', KFC: 'KFC', IHK: 'IHK', DHL: 'DHL', DPD: 'DPD', ADAC: 'ADAC', IKEA: 'IKEA', REWE: 'REWE', KIK: 'KiK', AMZN: 'Amazon', 'DM DROGERIE': 'dm', 'ARD ZDF': 'Rundfunkbeitrag', BEITRAGSSERVICE: 'Rundfunkbeitrag', 'RUNDFUNK ARD ZDF': 'Rundfunkbeitrag', 'KFZ STEUER': 'Kfz-Steuer', 'A T U': 'ATU', 'MC DONALDS': 'McDonald’s', MCDONALDS: 'McDonald’s', MEDIAMARKT: 'Media Markt', TUEV: 'TÜV', HUK: 'HUK-Coburg', 'HUK COBURG': 'HUK-Coburg', 'HUK 24': 'HUK24', EBAY: 'eBay', 'EBAY SHOP': 'eBay-Shop', 'EBAY GEBUEHREN': 'eBay-Gebühren', 'GA NR': 'Geldautomat' };
+const KURZ = { DM: 'dm', JET: 'JET', ATU: 'ATU', OBI: 'OBI', KFC: 'KFC', IHK: 'IHK', DHL: 'DHL', DPD: 'DPD', ADAC: 'ADAC', IKEA: 'IKEA', REWE: 'REWE', KIK: 'KiK', AMZN: 'Amazon', 'DM DROGERIE': 'dm', 'ARD ZDF': 'Rundfunkbeitrag', BEITRAGSSERVICE: 'Rundfunkbeitrag', 'RUNDFUNK ARD ZDF': 'Rundfunkbeitrag', 'KFZ STEUER': 'Kfz-Steuer', 'A T U': 'ATU', 'MC DONALDS': 'McDonald’s', MCDONALDS: 'McDonald’s', MEDIAMARKT: 'Media Markt', TUEV: 'TÜV', HUK: 'HUK-Coburg', 'HUK COBURG': 'HUK-Coburg', 'HUK 24': 'HUK24', EBAY: 'eBay', 'EBAY SHOP': 'eBay-Shop', 'EBAY GEBUEHREN': 'eBay-Gebühren', 'GA NR': 'Geldautomat', 'GA IBAN': 'Geldautomat', SUNEXPRES: 'SunExpress', SUNEXPRESS: 'SunExpress' };
 const schoen = (w) => KURZ[w] || w.toLowerCase().replace(/(^|[\s&-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const FUELL = new Set('GMBH MBH AG KG KGAA CO EG OHG UG GBR EK SE INC LTD SARL S A R L ET CIE SCA SAGT DANKE DEUTSCHLAND EUROPE FILIALE FIL KARTENZAHLUNG LASTSCHRIFT SEPA EC GIROCARD DIENSTLEISTUNG VERTRIEBS HANDELS PAYPAL KLARNA SUMUP ZETTLE STRIPE WWW COM DE BEZ NR PP'.split(' '));
 const reinerName = (t) => t.trim().split(' ').filter((w) => !/^\d+$/.test(w) && !FUELL.has(w)).slice(0, 4).join(' ');
@@ -496,39 +521,44 @@ const gemerkt = new WeakMap();
 // Was sagt der Kontotext? Liefert Schlüssel (für Regeln), schönen Namen und, wenn klar, die Kategorie.
 function erkenne(b) {
   if (gemerkt.has(b)) return gemerkt.get(b);
-  const e = { ...roh(b), text: norm(b.name) + norm(b.zweck) }; gemerkt.set(b, e); return e;
+  // Banken hängen Adresse und Ort an den Namen („LADEN/Musterstr. 1/ORT/DE“). Hast du unter dem alten, langen Namen schon etwas festgelegt, gilt es weiter.
+  const kurz = ohneOrt(b.name), e = { ...roh(b, kurz), text: norm(b.name) + norm(b.zweck) }; if (kurz !== b.name) { const a = roh(b, b.name); if (a.key !== e.key) e.alt = a; } gemerkt.set(b, e); return e;
 }
-function roh(b) {
-  let wer = norm(b.name), was = norm(b.zweck);
+const ohneOrt = (name) => { const t = String(name ?? ''), v = t.split('/')[0]; return v.length < t.length && v.replace(/[^\p{L}]/gu, '').length > 2 ? v : t; };
+function roh(b, name) {
+  let wer = norm(name), was = norm(b.zweck);
   const alles = wer + was, treffer = (kat, name) => ({ key: name, name, kat });
   if (/ (UEBERTRAG|UMBUCHUNG|EIGENES KONTO|EIGENUEBERTRAG) /.test(alles)) return treffer(NEUTRAL, 'Eigenes Konto');
   if (b.cent > 0) {
     if (/ (GEHALT|LOHN|LOHN GEHALT|ENTGELT|BEZUEGE|VERGUETUNG) /.test(alles) || / (LOHN|GEHALTS)(ABRECHNUNG|ZAHLUNG) /.test(alles)) return treffer('Gehalt', 'Gehalt');
     if (/ EBAY /.test(wer) && !/ (ERSTATTUNG|RUECKZAHLUNG|REFUND) /.test(was)) return treffer('Verkäufe', 'eBay-Auszahlung');
   }
+  if (/ (ZAKAT|ZAKAH|ZAKAAT|ZAKATUL|ZAKATU) /.test(alles)) return treffer(/ FITR/.test(alles) ? 'Spende' : 'Zakat', schoen(reinerName(wer)) || 'Zakat');
   // Bezahldienst: der echte Laden steht im Verwendungszweck oder hinter dem Dienst
   if (ZWISCHEN.some((z) => hat(wer, z))) { const bei = was.match(/ (?:EINKAUF BEI|KAUF BEI|ZAHLUNG AN) (.+)$/); const rest = reinerName(wer); wer = bei ? ' ' + bei[1].trim() + ' ' : rest ? ' ' + rest + ' ' : was; }
   if (/ (KFZ STEUER|KRAFTFAHRZEUGSTEUER) /.test(alles)) return treffer('Ämter und Gebühren', 'Kfz-Steuer');
   const vs = VERSICHERER.find((v) => hat(wer, v));
   if (vs) {
-    const art = / (KFZ|AUTO|KRAFTFAHRT|FAHRZEUG|KENNZEICHEN|VOLLKASKO|TEILKASKO|KFZ VERSICHERUNG) /.test(alles) ? 'Autoversicherung' : / (HAFTPFLICHT|PRIVATHAFTPFLICHT|HAUSRAT|RECHTSSCHUTZ|LEBEN|UNFALL|RENTE|BERUFSUNFAEHIGKEIT|ZAHNZUSATZ|REISE) /.test(alles) || !NUR_AUTO.includes(vs) ? 'Versicherungen' : 'Autoversicherung';
-    const marke = vs.startsWith('VERSICHERUNG') ? schoen(reinerName(wer)) : schoen(vs), zusatz = art === 'Autoversicherung' ? 'Auto' : schoen((alles.match(/ (?:PRIVAT)?(HAFTPFLICHT|HAUSRAT|RECHTSSCHUTZ|LEBEN|UNFALL|RENTE|ZAHNZUSATZ|REISE) /) || [])[1] || '');
-    return treffer(art, marke + (zusatz ? ' ' + zusatz : ''));
+    const art = / (KFZ|AUTO|KRAFTFAHRT|FAHRZEUG|KENNZEICHEN|VOLLKASKO|TEILKASKO|KFZ VERSICHERUNG) /.test(alles) ? 'Versicherungen/Auto' : / (HAFTPFLICHT|PRIVATHAFTPFLICHT|HAUSRAT|RECHTSSCHUTZ|LEBEN|UNFALL|RENTE|BERUFSUNFAEHIGKEIT|ZAHNZUSATZ|REISE) /.test(alles) || !NUR_AUTO.includes(vs) ? 'Versicherungen' : 'Versicherungen/Auto';
+    const marke = vs.startsWith('VERSICHERUNG') ? schoen(reinerName(wer)) : schoen(vs), zusatz = art !== 'Versicherungen' ? 'Auto' : schoen((alles.match(/ (?:PRIVAT)?(HAFTPFLICHT|HAUSRAT|RECHTSSCHUTZ|LEBEN|UNFALL|RENTE|ZAHNZUSATZ|REISE) /) || [])[1] || '');
+    return treffer(UNTER.Versicherungen.includes(zusatz) ? 'Versicherungen/' + zusatz : art, marke + (zusatz ? ' ' + zusatz : ''));
   }
   // Bei großen Plattformen sagt erst der Zweck, worum es geht (eBay-Shop, Amazon Prime)
   if (/ (EBAY|AMAZON|AMZN|GOOGLE|APPLE) /.test(wer)) wer = alles;
   // Erst der Empfänger, dann der Verwendungszweck. Kurze Wörter zählen nur beim Empfänger.
-  for (const [text, min] of [[wer, 0], [was, 4]]) { const h = HAENDLER.find((x) => x.wort.replace(/\W/g, '').length >= min && hat(text, x.wort)); if (h) { const eigen = ['Wohnen', 'Energie', 'Verein und Spenden', 'Gesundheit'].includes(h.kat); return treffer(h.kat, eigen && reinerName(wer) ? schoen(reinerName(wer)) : schoen(h.wort)); } }
-  const name = reinerName(wer), klar = schoen(name) || String(b.name);
+  for (const [text, min] of [[wer, 0], [was, 4]]) { const h = HAENDLER.find((x) => x.wort.replace(/\W/g, '').length >= min && hat(text, x.wort)); if (h) { const eigen = ['Wohnen', 'Energie', 'Spende', 'Sonstiges/Gesundheit'].includes(h.kat); return treffer(h.kat, eigen && reinerName(wer) ? schoen(reinerName(wer)) : schoen(h.wort)); } }
+  const name_ = reinerName(wer), klar = schoen(name_) || String(b.name);
   for (const text of [wer, was]) { const h = ALLGEMEIN.find((x) => hat(text, x.wort)); if (h) return treffer(h.kat, klar); }
-  return { key: name ? klar : wer.trim() || 'Ohne Namen', name: klar, kat: b.kat || null, namenlos: !name }; // b.kat: Kategorie aus dem Google Sheet, zählt nur, wenn der Name nichts verrät
+  return { key: name_ ? klar : wer.trim() || 'Ohne Namen', name: klar, kat: b.kat || null, namenlos: !name_, ...(/ (MONEYGRAM|WESTERN UNION|REMITLY|TAPTAP SEND) /.test(alles) && { kat: null, rat: 'Familie' }) }; // b.kat: Kategorie aus dem Google Sheet, zählt nur, wenn der Name nichts verrät
 }
 
 // Alles, was du änderst, steht nur hier. „Rückgängig“ setzt einfach den Stand davor wieder ein.
-const leererStand = () => ({ regeln: {}, eigene: [], einzeln: {}, vertrag: {}, manuell: [], gemini: {}, geminiAn: true, schwelle: 75, wert: {}, geplant: [], rechner: null, brutto: 0 });
+const leererStand = () => ({ regeln: {}, eigene: [], einzeln: {}, vertrag: {}, manuell: [], gemini: {}, geminiAn: true, schwelle: 75, wert: {}, geplant: [], rechner: null, brutto: 0, unter: {}, lern: {}, zakat: leereZakat() });
+const leereZakat = () => ({ konto: null, posten: [], gezahlt: [], alt: [], antwort: {}, start: '', preise: {}, preisTag: '', selbst: false });
 function ordne(b, S) {
-  const e = erkenne(b), text = e.text, man = S.manuell.find((m) => hat(text, m.name)), wort = S.eigene.find((r) => hat(text, r.wort)), key = man ? man.key : e.key, name = man ? man.name : e.name;
-  const aus = (kat, quelle, mehr) => ({ key, name, kat, quelle, ...mehr });
+  let e = erkenne(b); if (e.alt && (S.regeln[e.alt.key] || S.vertrag[e.alt.key] || S.wert[e.alt.key])) e = { ...e.alt, text: e.text };
+  const text = e.text, man = S.manuell.find((m) => hat(text, m.name)), wort = S.eigene.find((r) => hat(text, r.wort)), key = man ? man.key : e.key, name = man ? man.name : e.name;
+  const aus = (kat, quelle, mehr) => ({ key, name, ...teile(kat), quelle, ...mehr });
   if (S.einzeln[b.id]) return aus(S.einzeln[b.id], 'du');
   if (S.regeln[key]) return aus(S.regeln[key], 'du');
   if (wort) return aus(wort.kat, 'du');
@@ -536,7 +566,7 @@ function ordne(b, S) {
   if (e.kat) return aus(e.kat, 'liste');
   const g = S.gemini[key];
   if (g && S.geminiAn && g.p >= S.schwelle) return aus(g.kat, 'gemini', { p: g.p });
-  return aus(OFFEN, 'offen', S.geminiAn && g?.kat ? { rat: g.kat, p: g.p } : {});
+  return aus(OFFEN, 'offen', S.geminiAn && g?.kat ? { rat: g.kat, p: g.p } : e.rat ? { rat: e.rat } : {});
 }
 
 /* ---------- Verträge ---------- */
@@ -557,16 +587,16 @@ function vertraege(B, S, stand) {
   G.forEach(({ o, L }, key) => {
     const m = S.manuell.find((x) => x.key === key), w = { ...(m && { ja: true, proJahr: m.proJahr }), ...S.vertrag[key] }; if (w.nein) return;
     L.sort((a, b) => a.d < b.d ? -1 : 1);
-    const letzte = L.at(-1), betraege = L.map((b) => -b.cent), text = norm(letzte.name) + norm(letzte.zweck), typisch = TYPISCH.includes(o.kat);
+    const letzte = L.at(-1), betraege = L.map((b) => -b.cent), text = norm(letzte.name) + norm(letzte.zweck), typisch = steht(TYPISCH, o);
     let t = taktText(text), sicher = true;
     if (!t) { t = takt(L.map((b) => b.d)); const gleich = Math.max(...betraege) <= Math.min(...betraege) * 1.2; if (t === 12 && L.length < 3 && !typisch) t = null; if (!typisch && !gleich) t = null; }
-    if (!w.ja && (!t || NIE_VERTRAG.includes(o.kat))) return;
+    if (!w.ja && (!t || steht(NIE_VERTRAG, o))) return;
     if (w.proJahr) t = w.proJahr; if (!t) { t = 12; sicher = false; }
     const vorher = L.length > 1 ? betraege.at(-2) : null, anders = betraege.findLastIndex((x) => x !== betraege.at(-1));
-    aus.push(fertig({ key, name: w.name || o.name, firma: letzte.name, kat: o.kat, betrag: w.betrag ?? betraege.at(-1), proJahr: t, letzte: letzte.d, von: w.ja ? 'du' : 'auto', anzahl: L.length, sicher,
+    aus.push(fertig({ key, name: w.name || o.name, firma: letzte.name, kat: o.kat, unter: o.unter, betrag: w.betrag ?? betraege.at(-1), proJahr: t, letzte: letzte.d, von: w.ja ? 'du' : 'auto', anzahl: L.length, sicher,
       teurer: anders >= 0 && !w.betrag ? { um: betraege.at(-1) - betraege[anders], seit: L[anders + 1].d } : null, vorher, weg: !!w.weg, bis: w.bis, naechste: w.naechste }, stand));
   });
-  S.manuell.forEach((m) => { if (G.has(m.key) && !S.vertrag[m.key]?.nein) return; const w = S.vertrag[m.key] || {}; if (!w.nein) aus.push(fertig({ key: m.key, name: w.name || m.name, kat: S.regeln[m.key] || m.kat, betrag: w.betrag ?? m.betrag, proJahr: w.proJahr || m.proJahr, letzte: null, von: 'du', anzahl: 0, sicher: true, teurer: null, weg: !!w.weg, bis: w.bis, naechste: w.naechste || m.naechste }, stand)); });
+  S.manuell.forEach((m) => { if (G.has(m.key) && !S.vertrag[m.key]?.nein) return; const w = S.vertrag[m.key] || {}; if (!w.nein) aus.push(fertig({ key: m.key, name: w.name || m.name, ...teile(S.regeln[m.key] || m.kat), betrag: w.betrag ?? m.betrag, proJahr: w.proJahr || m.proJahr, letzte: null, von: 'du', anzahl: 0, sicher: true, teurer: null, weg: !!w.weg, bis: w.bis, naechste: w.naechste || m.naechste }, stand)); });
   return aus.sort((a, b) => b.betrag * b.proJahr - a.betrag * a.proJahr);
 }
 function fertig(v, stand) {
@@ -643,6 +673,112 @@ function leseEuro(text) {
   if (/^\d+\.\d{1,2}$/.test(t)) return Math.round(parseFloat(t) * 100);
   return null;
 }
+
+/* ---------- Umzug: Kategorien, die es seit dem 26.12.2026 nicht mehr einzeln gibt ---------- */
+const FRUEHER = { Drogerie: 'Supermarkt/Drogerie', 'Essen unterwegs': 'Sonstiges/Essen unterwegs', Tanken: 'Auto/Tanken', Autoversicherung: 'Versicherungen/Auto', 'Handy und Internet': 'Internet', Haushalt: 'Sonstiges/Haushalt', Gesundheit: 'Sonstiges/Gesundheit', Bildung: 'Sonstiges/Bildung', 'Bahn und Bus': 'Sonstiges/Bahn und Bus', 'Verein und Spenden': 'Spende', Kredite: 'Sonstiges/Kredit' };
+function umziehen(S) {
+  const neu = (k) => FRUEHER[k] || k;
+  for (const o of [S.regeln, S.einzeln]) Object.keys(o).forEach((k) => { o[k] = neu(o[k]); });
+  [...S.eigene, ...S.manuell].forEach((r) => { r.kat = neu(r.kat); });
+  // Leere Antworten stammen aus der alten Frage, dort fehlten Kategorien wie Familie: Gemini darf es noch einmal versuchen
+  Object.keys(S.gemini).forEach((k) => { const g = S.gemini[k]; if (!g.kat && !g.neu) delete S.gemini[k]; else if (g.kat) g.kat = neu(g.kat); });
+  return S;
+}
+
+/* ---------- Regel aus einem gesprochenen Satz: „Max Muster ist Online-Kauf“ ---------- */
+const KATWORT = Object.entries({ 'Online-Einkauf': 'Online-Kauf,Onlinekauf,Onlineeinkauf,Online Shopping,Onlineshopping,Internetkauf,Online gekauft', Supermarkt: 'Lebensmittel,Einkaufen,Einkauf,Supermärkte', Spende: 'Spenden,Sadaqa', Zakat: 'Zakah,Zakaat,Sakat,Sakkat', Versicherungen: 'Versicherung', Energie: 'Strom,Gas', Wohnen: 'Miete,Wohnung', Internet: 'Handy,Handy und Internet,Telefon', Abos: 'Abo,Abonnement', 'Geschäft': 'eBay-Geschäft,Gewerbe,Business', 'Ämter und Gebühren': 'Amt,Ämter,Behörde,Gebühren,Steuer,Steuern', Bargeld: 'Geldautomat,Geldabhebung,Geldauszahlung,Bar', Familie: 'Eltern,Verwandte', Sonstiges: 'Sonstige,Anderes', 'Versicherungen/Auto': 'Autoversicherung,Kfz-Versicherung', 'Verkäufe': 'Verkauf', [NEUTRAL]: 'Eigenes Konto,Sparkonto,Umbuchungen', 'Sonstiges/Kredit': 'Kredite,Kredit' }).flatMap(([k, w]) => w.split(',').map((x) => [norm(x), k]));
+const FUELLWORT = new Set('ICH WILL MOECHTE DASS DAS DIE DER DEM DEN DES EIN EINE EINEN EINER NEUE NEU REGEL REGELN FUEGE FUEG HINZU HINZUFUEGEN BITTE MACH MACHE MACHST MACHT TU TUE SETZ SETZE PACK PACKE ORDNE ZUORDNEN ZU ZUR ZUM ALS AUF IN INS IM UNTER KATEGORIE IST SIND WAR GEHOERT GEHOEREN KOMMT KOMMEN SOLL SOLLEN SOLLTE WIRD WERDEN ZAEHLT ZAEHLEN IMMER AB JETZT SOFORT KUENFTIG ZUKUNFT DANN WENN FALLS SOBALD STEHT TEXT NAME NAMEN BUCHUNG BUCHUNGEN ZAHLUNG ZAHLUNGEN ALLES ALLE JEDE VON VOM MIT BEI AN FUER ES AUCH UND ODER SOWAS MEIN MEINE MERK MERKE DIR DIESER DIESE EINFACH MAL NUR SEIN GEMINI HALLO HEY OKAY OK ALSO BEISPIEL'.split(' '));
+// Jedes Wort, das eine Kategorie meint. „Kleidung“ allein ist die Kategorie, „Online-Einkauf Kleidung“ die Unterkategorie.
+const katWorte = (S) => pfade(S).flatMap((k) => { const { kat, unter } = teile(k); return unter ? [...[kat, ...KATWORT.filter((x) => x[1] === kat).map((x) => x[0])].map((x) => [norm(x + ' ' + unter), k]), ...(KATEGORIEN.includes(unter) ? [] : [[norm(unter), k]])] : [[norm(k), k]]; }).concat(KATWORT);
+const katVon = (text, S) => { const t = norm(text); return katWorte(S).find(([w]) => w === t)?.[1] || null; };
+const eng = (s) => norm(s).replace(/ /g, '');
+// Wie viele Buchstaben sich unterscheiden: das Mikrofon versteht Namen oft leicht falsch
+function abstand(a, b) { let z = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(n[j - 1] + 1, z[j] + 1, z[j - 1] + (a[i - 1] !== b[j - 1])); z = n; } return z[b.length]; }
+function leseRegel(text, namen, S) {
+  const t = norm(text); if (/\?\s*$/.test(text) || /^ (WIE|WAS|WANN|WO|WARUM|WIESO|WELCHE|WELCHER|WELCHES|WER|ZEIG|KANN|KOENNEN|HABE|HAT|GIB|IST|SIND) /.test(t) || / (NICHT|KEIN|KEINE|KEINEN|EURO) /.test(t)) return null;
+  if (!/ (IST|SIND|GEHOERT|GEHOEREN|KOMMT|KOMMEN|SOLL|SOLLEN|ZAEHLT|REGEL|ORDNE|MACH|MACHE|SETZ|SETZE|PACK|PACKE|MERK|MERKE|WIRD|IMMER) /.test(t)) return null;
+  // Die letzte genannte Kategorie gilt, bei gleichem Ende die längere
+  const T = katWorte(S).map(([w, k]) => ({ k, w, i: t.lastIndexOf(w) })).filter((x) => x.i >= 0).sort((a, b) => b.i + b.w.length - a.i - a.w.length || b.w.length - a.w.length)[0]; if (!T) return null;
+  const rein = (x) => { const w = x.trim().split(' ').filter(Boolean); while (w.length && FUELLWORT.has(w[0])) w.shift(); while (w.length && FUELLWORT.has(w.at(-1))) w.pop(); return w; };
+  const w = [rein(t.slice(0, T.i + 1)), rein(t.slice(T.i + T.w.length - 1))].sort((a, b) => b.length - a.length)[0]; if (!w.length || w.length > 5 || w.join('').length < 2 || /^\d+$/.test(w.join(''))) return null;
+  const ziel = w.join(''), gleich = namen.find((n) => eng(n) === ziel); if (gleich) return { kat: T.k, key: gleich, name: gleich };
+  if (namen.some((n) => hat(norm(n), w.join(' ')))) return { kat: T.k, wort: schoen(w.join(' ')), name: schoen(w.join(' ')) };
+  const nah = ziel.length > 4 && namen.map((n) => [abstand(ziel, eng(n)), n]).sort((a, b) => a[0] - b[0])[0]; if (nah && nah[0] <= Math.floor(ziel.length * .2)) return { kat: T.k, key: nah[1], name: nah[1] };
+  return / (REGEL|IMMER|GEHOERT|GEHOEREN|UNTER|ORDNE) /.test(t) ? { kat: T.k, wort: schoen(w.join(' ')), name: schoen(w.join(' ')) } : null;
+}
+// Gelernt wird beim ersten Mal. Bei der nächsten neuen Buchung fragt die App einmal nach, ab der übernächsten nicht mehr.
+function lernFragen(B, S) {
+  return Object.entries(S.lern).flatMap(([key, l]) => { const L = B.filter((b) => b.d > l.d && ordne(b, S).key === key); return L.length === 1 && S.regeln[key] && !S.einzeln[L[0].id] ? [L[0]] : []; });
+}
+// Zakat-Rechnung nach hanbalitischer Rechtsschule. Ohne Oberfläche und ohne Verbindung. Belege stehen in ZAKAT_REGELN, nachgeschlagen am 26.12.2026.
+// Ablauf: Vermögen für jeden Tag bestimmen, das Jahr läuft ab dem ersten Tag mit vollem Nisab, jeder Tag darunter unterbricht es.
+const NISAB = { gold: 85, silber: 595 }; // Gramm Feingehalt
+const WERT_ARTEN = { bargeld: 'Bargeld', spar: 'Sparkonto', geld: 'Anderes Geld', gold: 'Gold', silber: 'Silber', ware: 'Handelsware', verliehen: 'Verliehenes Geld', schuld: 'Schulden' };
+const ausTag = (n) => new Date(n * 864e5).toISOString().slice(0, 10), plusTage = (iso, n) => ausTag(tag(iso) + n);
+
+/* ---------- Mondkalender (Umm al-Qura). Die Sichtung kann um einen Tag abweichen ---------- */
+const hijriForm = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' }), hijriLang = new Intl.DateTimeFormat('de-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const hijri = (iso) => { const t = Object.fromEntries(hijriForm.formatToParts(new Date(iso + 'T00:00:00Z')).map((p) => [p.type, parseInt(p.value)])); return (t.year ?? t.relatedYear) * 1e4 + t.month * 100 + t.day; };
+const hijriText = (iso) => { const t = Object.fromEntries(hijriLang.formatToParts(new Date(iso + 'T00:00:00Z')).map((p) => [p.type, p.value])); return `${t.day}. ${t.month} ${parseInt(t.year ?? t.relatedYear)}`; };
+// Derselbe Tag im nächsten Mondjahr. Gibt es den 30. dort nicht, zählt der erste Tag danach.
+const jahrVoll = (iso) => { const ziel = hijri(iso) + 1e4; let n = 353; while (hijri(plusTage(iso, n)) < ziel) n++; return plusTage(iso, n); };
+
+/* ---------- Werte ---------- */
+// Preis je Gramm in Cent. Für vergangene Monate gilt der damals gemerkte Preis, sonst der nächstliegende.
+function preisAm(preise, ym) { const M = Object.keys(preise).sort(); if (!M.length) return null; const [g, s] = preise[M.filter((m) => m <= ym).at(-1) || M[0]]; return { g, s, nisab: Math.min(NISAB.gold * g, NISAB.silber * s) }; }
+const wertAm = (p, d) => p.werte.reduce((w, x) => x.d <= d ? x.w : w, 0);
+const feinGramm = (p, d) => wertAm(p, d) / 100 * p.fein / 1000;
+function zahlungen(B, S) {
+  const vomKonto = B.flatMap((b) => { const o = ordne(b, S); return ['Zakat', 'Spende'].includes(o.kat) ? [{ id: b.id, d: b.d, cent: -b.cent, art: o.kat, text: o.name, konto: true }] : []; });
+  return [...vomKonto, ...S.zakat.gezahlt].sort((a, b) => a.d < b.d ? 1 : -1);
+}
+
+function zakatRechnung(S, B, stand) {
+  const Z = S.zakat, L = B.filter((b) => b.d <= stand), ersteWerte = Z.posten.flatMap((p) => p.werte.map((w) => w.d)), Q = zahlungen(L, S);
+  const leer = { tage: [], faellig: [], brueche: [], zahlungen: Q, start: null }; if (!Object.keys(Z.preise).length) return { ...leer, fehlt: 'preis' };
+  const von = Z.konto ? L.reduce((x, b) => b.d < x ? b.d : x, Z.konto.d) : ersteWerte.sort()[0]; if (!von || von > stand) return { ...leer, preis: preisAm(Z.preise, stand.slice(0, 7)), fehlt: 'werte' };
+  const jeTag = {}, hinueber = {}; L.forEach((b) => { jeTag[b.d] = (jeTag[b.d] || 0) + b.cent; if (ordne(b, S).kat === NEUTRAL) hinueber[b.d] = (hinueber[b.d] || 0) - b.cent; });
+  // Umbuchungen gehören weiter dir: sie zählen zum Sparkonto dazu, bis du dessen Stand neu einträgst
+  const spar = Z.posten.filter((p) => p.art === 'spar'), sparTag = new Set(spar.flatMap((p) => p.werte.map((w) => w.d))), sparAb = [...sparTag].sort()[0]; let unterwegs = 0;
+  let konto = Z.konto ? Z.konto.cent - summe(L.filter((b) => b.d <= Z.konto.d), (b) => b.cent) : 0, start = null, ende = null;
+  const tage = [], faellig = [], brueche = [], beginne = (d) => { start = d; ende = jahrVoll(d); };
+  for (let n = tag(von); n <= tag(stand); n++) {
+    const d = ausTag(n), P = preisAm(Z.preise, d.slice(0, 7)), je = (art) => summe(Z.posten.filter((p) => p.art === art && !p.tragen), (p) => ['gold', 'silber'].includes(art) ? feinGramm(p, d) : wertAm(p, d));
+    if (Z.konto) konto += jeTag[d] || 0; if (sparTag.has(d)) unterwegs = 0; else if (sparAb < d) unterwegs += hinueber[d] || 0;
+    const verliehen = je('verliehen'), gold = je('gold'), silber = je('silber'), geld = konto + unterwegs + je('spar') + je('bargeld') + je('geld') + je('ware') - je('schuld');
+    const rein = Math.round(geld + verliehen + gold * P.g + silber * P.s), q = (geld + verliehen) / P.nisab + gold / NISAB.gold + silber / NISAB.silber;
+    tage.push({ d, rein, konto, nisab: Math.round(P.nisab), q, verliehen, unterwegs });
+    if (q < 1) { if (start) { brueche.push({ d, rein, seit: start }); start = ende = null; } continue; }
+    if (Z.start === d) { faellig.length = 0; beginne(d); }
+    // Du weißt besser als der Kontoauszug, wann es angefangen hat: gilt, wenn dein Tag vor den ersten Buchungen liegt
+    if (!start) { let s = d; if (d === von && Z.start && Z.start < von) for (s = Z.start; jahrVoll(s) < von;) s = jahrVoll(s); beginne(s); }
+    if (d >= ende) { const jetzt = Math.max(0, rein - verliehen); faellig.push({ von: start, d: ende, rein, cent: Math.round(jetzt / 40), spaeter: Math.round(Math.min(verliehen, rein) / 40), gezahlt: 0 }); beginne(ende); }
+  }
+  // Zahlungen decken zuerst die älteste offene Zakat, der Rest zählt als Vorauszahlung für das laufende Jahr
+  const ab = faellig[0]?.von || start; let topf = ab ? summe(Q.filter((x) => x.art === 'Zakat' && x.d >= ab && !Z.alt.includes(x.id)), (x) => x.cent) : 0;
+  faellig.forEach((f) => { f.gezahlt = Math.min(f.cent, Math.max(0, topf)); topf -= f.gezahlt; });
+  const heute = tage.at(-1), offen = summe(faellig, (f) => f.cent - f.gezahlt), voraus = Math.max(0, topf), wird = Math.round(Math.max(0, heute.rein - heute.verliehen) / 40);
+  return { tage, faellig, brueche, zahlungen: Q, start, ende, heute, offen, voraus, wird, bleibt: Math.max(0, wird - voraus), preis: preisAm(Z.preise, stand.slice(0, 7)) };
+}
+// Was in jedem Monat gegeben wurde. „weniger“ nur bei abgeschlossenen Monaten, der laufende kann noch aufholen.
+function gabenJeMonat(Q, monate, stand) {
+  const M = monate.map((ym) => { const f = (art) => summe(Q.filter((x) => x.art === art && x.d.startsWith(ym)), (x) => x.cent), zakat = f('Zakat'), spende = f('Spende'); return { ym, zakat, spende, cent: zakat + spende }; });
+  return M.map((m, i) => ({ ...m, mehr: i ? m.cent - M[i - 1].cent : 0, laeuft: m.ym === stand.slice(0, 7) }));
+}
+
+// Aussage, Beleg. Wörtliche Texte bleiben arabisch, die deutsche Aussage ist sinngemäß.
+const ZAKAT_REGELN = [
+  ['2,5 Prozent, also ein Vierzigstel.', 'Sahih al-Bukhari 1454'],
+  ['Nisab sind 20 Mithqal Gold oder 140 Mithqal Silber. Umgerechnet 85 g Gold oder 595 g Silber.', 'Ibn Uthaymin, Liqa al-Bab al-Maftuh 148. Ibn Baz rechnet 92 g und 644 g (Nur ala ad-Darb 15/91)'],
+  ['Bei Papiergeld reicht es, wenn einer der beiden Werte erreicht ist. Deshalb zählt der niedrigere, zurzeit Silber.', 'Ständiges Komitee, Fatwa 1881 (9/254)'],
+  ['Der Nisab muss das ganze Mondjahr da sein. Sinkt dein Vermögen auch nur zwischendurch darunter, endet das Jahr. Es beginnt neu, sobald du wieder darüber bist.', 'al-Insaf 6/360, asch-Scharh al-Kabir 6/360'],
+  ['Was du vom Gehalt sparst, hätte einzeln ein eigenes Jahr. Einfacher und erlaubt: am Tag des ersten Nisab alles zusammen, der Rest gilt als vorausgezahlt. So rechnet die App.', 'Ständiges Komitee, Fatwa 282 (9/280)'],
+  ['Schulden werden vom Geld abgezogen.', 'asch-Scharh al-Kabir 6/338'],
+  ['Gold, Silber und Handelsware werden für den Nisab zusammengezählt. Ibn Uthaymin zählt Gold und Silber getrennt.', 'ar-Rawd al-Murbi, S. 208. Dagegen: Liqa al-Bab al-Maftuh 148'],
+  ['Erlaubter Schmuck zum Tragen zählt in der Rechtsschule nicht. Ibn Baz und Ibn Uthaymin verlangen auch dafür Zakat.', 'at-Tashil 1/291. Dagegen: Nur ala ad-Darb, Ibn Baz 15/87, Ibn Uthaymin 10/2'],
+  ['Für verliehenes Geld zahlst du, wenn du es zurückbekommst, dann auch für die Jahre davor.', 'al-Insaf 6/321'],
+  ['Ist das Jahr voll, zahlst du sofort. Vorher zahlen geht auch, bis zu zwei Jahre im Voraus.', 'ar-Rawd al-Murbi, S. 216 und 218']
+];
 </script>
 <script id="bewegung">
 // Bewegung nach dem Skill master-design, Abschnitt 5.7: Zahlen zählen, Markierungen gleiten, Zeilen wandern, Seiten schieben sich.
@@ -767,8 +903,8 @@ let BUCHUNGEN = [], STAND = heute();
 
 /* ---------- Umrechnen (ohne Verbindung, getestet in anschluss.test.js) ---------- */
 const inCent = (e) => Math.round((Number(e) || 0) * 100), istTag = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
-const SHEET_KAT = { Wohnen: 'Wohnen', Energie: 'Energie', 'Internet & Handy': 'Handy und Internet', Versicherungen: 'Versicherungen', 'Mobilität': 'Auto', 'Abos & Mitgliedschaften': 'Abos', Kredite: 'Kredite',
-  'Lebensmittel & Drogerie': 'Supermarkt', 'Freizeit & Essen': 'Essen unterwegs', Kleidung: 'Kleidung', 'eBay-Geschäft': 'Geschäft', 'Sparen & Umbuchungen': NEUTRAL, Sonstiges: 'Sonstiges' };
+const SHEET_KAT = { Wohnen: 'Wohnen', Energie: 'Energie', 'Internet & Handy': 'Internet', Versicherungen: 'Versicherungen', 'Mobilität': 'Auto', 'Abos & Mitgliedschaften': 'Abos', Kredite: 'Sonstiges/Kredit',
+  'Lebensmittel & Drogerie': 'Supermarkt', 'Freizeit & Essen': 'Sonstiges/Essen unterwegs', Kleidung: 'Kleidung', 'eBay-Geschäft': 'Geschäft', 'Sparen & Umbuchungen': NEUTRAL, Sonstiges: 'Sonstiges' };
 const katAus = (k, cent) => cent > 0 ? { Einkommen: 'Gehalt', 'eBay-Geschäft': 'Verkäufe', Sonstiges: 'Sonstige Einnahmen' }[k] || SHEET_KAT[k] || null : SHEET_KAT[k] || null;
 // Der Server schickt keine Nummern mit. Die Kennung entsteht aus dem Inhalt, damit eine Korrektur auch morgen noch an derselben Buchung hängt.
 function kurzwert(s) { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
@@ -784,7 +920,7 @@ function verknuepfe(V, SV) {
   return L;
 }
 const ALLTAG = /^(alltag|variable ausgaben|lebensmittel)/i;
-const NUR_APP = ['regeln', 'eigene', 'einzeln', 'vertrag', 'manuell', 'gemini', 'geminiAn', 'schwelle', 'wert', 'brutto'];
+const NUR_APP = ['regeln', 'eigene', 'einzeln', 'vertrag', 'manuell', 'gemini', 'geminiAn', 'schwelle', 'wert', 'brutto', 'unter', 'lern', 'zakat'];
 // Der Teil deines Standes, den auch der Server kennt. mitApp: der Server kann zusätzlich alles andere speichern (speichereApp).
 function fuerServer(S, links, mitApp) {
   return { geplant: Object.fromEntries(S.geplant.map((g) => [g.id, { datum: g.d, betrag: g.cent / 100, text: g.text }])),
@@ -827,17 +963,27 @@ function bestaetigte(S, B, SV, V, links) {
 }
 // Zwei Geräte treffen sich zum ersten Mal: alles behalten, bei Widerspruch gilt der Server
 function vereine(hier, dort) {
-  const passt = passend(hier, dort), aus = {};
-  Object.entries(hier).forEach(([k, v]) => { const b = passt[k]; aus[k] = Array.isArray(v) ? [...b, ...v.filter((x) => !b.some((y) => (y.key || y.wort) === (x.key || x.wort)))] : v && typeof v === 'object' ? { ...v, ...b } : b; });
+  const passt = passend(hier, dort), aus = {}, kenn = (x) => x.key || x.wort || x.id || x;
+  Object.entries(hier).forEach(([k, v]) => { const b = passt[k]; aus[k] = Array.isArray(v) ? [...b, ...v.filter((x) => !b.some((y) => kenn(y) === kenn(x)))] : k === 'zakat' ? vereine(v, b) : v && typeof v === 'object' ? { ...v, ...b } : b; });
   return aus;
 }
-// Frage an Gemini nach unbekannten Namen. Der Server erlaubt 500 Zeichen und kennt die Kategorien schon.
-const frageText = (N) => 'Reine Zuordnung, keine Suche, keine Vorschläge. Welche Kategorie passt zu diesen Zahlungsempfängern? Antworte nur so, durch Komma getrennt: Nummer=Kategorie=Sicherheit in Prozent. ' + N.map((n, i) => `${i + 1}: ${n.slice(0, 28)}`).join('; ');
+// Frage an Gemini nach unbekannten Namen. Der Server erlaubt 500 Zeichen, deshalb höchstens JE_FRAGE Namen und nur die Kategorien, die ein Name verraten kann.
+const JE_FRAGE = 6, FUER_KI = 'Supermarkt, Auto, Tanken, Versicherungen, Wohnen, Energie, Internet, Abos, Online-Einkauf, Kleidung, Geschäft, Ämter und Gebühren, Familie, Spende, Gesundheit, Essen unterwegs, Reisen, Bildung, Sonstiges';
+const frageText = (N) => 'Ordne Zahlungsempfänger zu. Kategorien: ' + FUER_KI + '. Antworte nur: Nummer=Kategorie=Prozent sicher, Nummer=… ' + N.map((n, i) => `${i + 1}: ${n.slice(0, 28)}`).join('; ');
 function leseAntwort(N, text) {
-  const aus = Object.fromEntries(N.map((n) => [n, { kat: '', p: 0 }])); // ohne brauchbare Antwort: nicht jeden Tag neu fragen
-  for (const [, i, k, p] of String(text).matchAll(/(\d+)\s*[=:]\s*([^=\d,;\n]+?)\s*=\s*(\d{1,3})/g)) { const kat = katAus(k.trim(), -1); if (N[i - 1] && kat && kat !== NEUTRAL && +p <= 100) aus[N[i - 1]] = { kat, p: +p }; }
+  const aus = Object.fromEntries(N.map((n) => [n, { kat: '', p: 0, neu: 1 }])); // ohne brauchbare Antwort: nicht jeden Tag neu fragen
+  for (const [, i, k, p] of String(text).matchAll(/(\d+)\s*[=:]\s*([^=\d,;\n]+?)\s*=\s*(\d{1,3})/g)) { const kat = katVon(k, { unter: {} }) || katAus(k.trim(), -1); if (N[i - 1] && kat && kat !== NEUTRAL && !EINNAHMEN.includes(kat) && +p <= 100) aus[N[i - 1]] = { kat, p: +p }; }
   return aus;
 }
+// Einen frei gesprochenen Regelsatz, den die App allein nicht versteht, zerlegt Gemini in Name und Kategorie
+const regelFrage = (satz) => 'Der Satz legt eine Regel für Kontobuchungen fest. Kategorien: ' + FUER_KI + ', Zakat, Bargeld. Antworte nur mit Name=Kategorie. Ist es keine Regel, antworte nur 0. Satz: ' + satz.slice(0, 140);
+function leseRegelAntwort(text, namen, S) {
+  const m = /^\s*["„]?([^=\n]{2,60}?)["“]?\s*=\s*([^=\n.]{3,40})/.exec(String(text)), kat = m && katVon(m[2], S); if (!kat) return null;
+  const gleich = namen.find((n) => eng(n) === eng(m[1])); return gleich ? { kat, key: gleich, name: gleich } : norm(m[1]).trim().length > 1 ? { kat, wort: m[1].trim(), name: m[1].trim() } : null;
+}
+// Gold und Silber: Preis je Feinunze in Euro zu Cent je Gramm. Unsinnige Werte lieber gar nicht nehmen.
+const UNZE = 31.1034768;
+function preisAus(gold, silber) { const g = gold / UNZE * 100, s = silber / UNZE * 100; return g > 2000 && g < 200000 && s > 10 && s < 10000 && g > s ? [Math.round(g), Math.round(s * 100) / 100] : null; }
 
 /* ---------- Verbindung ---------- */
 const ablage = { lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, merke(k, w) { try { localStorage.setItem(k, JSON.stringify(w)); } catch { /* Speicher voll oder gesperrt */ } }, weg(k) { try { localStorage.removeItem(k); } catch { /* gesperrt */ } } };
@@ -871,7 +1017,7 @@ const APP = (() => {
     daten = d; zeit = wann; if (!nurZeigen) appServer = d.app !== undefined; STAND = heute() > d.stand ? heute() : d.stand; BUCHUNGEN = buchungenAus(d.buchungen); verbinde();
     if (!nurZeigen && !unterschiede(basis, jetzt(), links).length) {
       const hier = Object.fromEntries(NUR_APP.map((k) => [k, S[k]])), dort = d.app ? JSON.stringify(passend(hier, d.app)) : '{}';
-      if (d.app) { Object.assign(S, basis?.app ? JSON.parse(dort) : vereine(hier, d.app)); verbinde(); }
+      if (d.app) { Object.assign(S, basis?.app ? JSON.parse(dort) : vereine(hier, d.app)); umziehen(S); verbinde(); }
       bestaetigte(S, BUCHUNGEN, d.vertraege, vertraege(BUCHUNGEN, S, STAND), links); verbinde(); uebernimm(S, d, links);
       if (davor && basis) davor.geplant.push(...S.geplant.filter((g) => !basis.geplant[g.id])); // „Rückgängig“ darf nichts löschen, was gerade von einem anderen Gerät kam
       basis = jetzt(); if (appServer) basis.app = dort; // weicht hier noch etwas ab, geht es gleich hinüber
@@ -890,16 +1036,23 @@ const APP = (() => {
   const server = (fn, ...args) => reihum(async () => { await sende(); const d = await rufe(fn, ...args); einspielen(d); return d; });
   async function hole(leise) {
     if (holt) return; holt = true; veraltet = false;
-    try { await reihum(async () => { try { await sende(); } catch (e) { if (e.netz) throw e; } einspielen(await rufe('getDashboardData')); }); fragGemini(); }
+    try { await reihum(async () => { try { await sende(); } catch (e) { if (e.netz) throw e; } einspielen(await rufe('getDashboardData')); }); fragGemini(); holePreis(); }
     catch (e) { if (/Schlüssel stimmt nicht/.test(e.message)) { holt = false; return verbindenSeite('Der App-Schlüssel stimmt nicht mehr. Verbinde die App neu.'); } if (!leise || !daten) throw e; melde(`${e.message} Du siehst den Stand von ${wann_()}.`, false); }
     finally { holt = false; const k = $('#frisch'); if (k) k.disabled = false; }
   }
   const wann_ = () => new Date(zeit).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  // Unbekannte Namen einmal an Gemini, höchstens 24 je Öffnen. Die Antwort bleibt gespeichert.
+  // Einmal am Tag der Gold- und Silberpreis für den Nisab. Dabei geht nichts von dir hinaus, nur die Frage nach dem Preis.
+  async function holePreis() {
+    const Z_ = S.zakat; if (Z_.selbst || Z_.preisTag === heute()) return; const frag_ = async (u) => { const r = await fetch(u, { referrerPolicy: 'no-referrer', credentials: 'omit', signal: AbortSignal.timeout(15e3) }); if (!r.ok) throw new Error(r.status); return r.json(); }; let p = null;
+    try { const x = await frag_('https://xaus.com/api/v1/spot?currency=EUR'); if (x.xau?.currency === 'EUR') p = preisAus(x.xau.price, x.silver_usd_oz * x.xau.price / x.spot_usd_oz); } catch { /* dann die zweite Quelle */ }
+    if (!p) try { const [g, s] = await Promise.all(['XAU', 'XAG'].map((m) => frag_(`https://api.gold-api.com/price/${m}/EUR`))); if (g.currency === 'EUR' && s.currency === 'EUR') p = preisAus(g.price, s.price); } catch { return; }
+    if (!p || S.zakat.selbst) return; for (const X of [S, davor]) if (X) { X.zakat.preise[heute().slice(0, 7)] = p; X.zakat.preisTag = heute(); } speichere(); zeige();
+  }
+  // Unbekannte Namen einmal an Gemini, höchstens 48 je Öffnen. Die Antwort bleibt gespeichert.
   async function fragGemini() {
     if (!S.geminiAn || !einst_().gemini || einst_().benachrichtigung?.fragen === false) return;
-    const N = [...new Set(BUCHUNGEN.filter((b) => b.cent < 0 && !erkenne(b).namenlos && ordne(b, S).kat === OFFEN).map((b) => ordne(b, S).key))].filter((k) => !S.gemini[k]).slice(0, 24);
-    for (let i = 0; i < N.length; i += 8) { const T = N.slice(i, i + 8); let a; try { a = await reihum(() => rufe('kiFrage', frageText(T), [], '')); } catch { return; } const neu_ = leseAntwort(T, a?.text ?? a); Object.assign(S.gemini, neu_); if (davor) Object.assign(davor.gemini, neu_); speichere(); zeige(); }
+    const N = [...new Set(BUCHUNGEN.filter((b) => b.cent < 0 && !erkenne(b).namenlos && ordne(b, S).kat === OFFEN).map((b) => ordne(b, S).key))].filter((k) => !S.gemini[k]).slice(0, 48);
+    for (let i = 0; i < N.length; i += JE_FRAGE) { const T = N.slice(i, i + JE_FRAGE); let a; try { a = await reihum(() => rufe('kiFrage', frageText(T), [], '')); } catch { return; } const neu_ = leseAntwort(T, a?.text ?? a); Object.assign(S.gemini, neu_); if (davor) Object.assign(davor.gemini, neu_); speichere(); zeige(); }
   }
 
   /* ---------- Öffnen ---------- */
@@ -939,7 +1092,7 @@ const APP = (() => {
       ${einst('Automatisch abrufen', 'Abstand in Stunden', segS('takt', [[4, '4'], [6, '6'], [8, '8'], [12, '12'], [24, '24']], e.takt))}</div></section>
       <section class="karte"><h2>E-Mails an dich</h2><div class="einst">${anS('kuendigung', 'Kündigungsfrist', 'Bevor die Frist abläuft')}${B.kuendigung ? einst('Wie viele Tage vorher', '', segS('tage', [[30, '30'], [40, '40'], [60, '60'], [90, '90']], B.tage)) : ''}${anS('kalender', 'Kalender', 'Termin am letzten Kündigungstag')}${anS('preis', 'Vertrag wird teurer', 'Sobald es auf dem Konto auffällt')}${anS('bericht', 'Monatsbericht', 'Am Monatsanfang')}${anS('ruecklage', 'Rücklage im Bericht', 'Jahresbeiträge auf Monate verteilt')}</div></section>
       <section class="karte"><h2>Gemini</h2>${e.gemini ? `<div class="einst">${anS('fragen', 'Fragen beantworten', 'Auch für unbekannte Namen nötig')}${anS('belege', 'Belege lesen', 'Rechnungen im Drive-Ordner „Dokumente“, nie Lohnabrechnungen')}<div><label class="feld"><span>Stimme</span><select id="stimme">${stimmen().map(([w, n]) => `<option value="${h(w)}" ${S.design.stimme === w ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></label></div>${einst('Sprechtempo', '', seg('tempo', [[1, 'Normal'], [1.15, 'Schneller'], [1.3, 'Schnell']]))}<div><button class="knopf" data-tu="probehoeren">Anhören</button></div></div>` : '<p>Noch nicht verbunden. Im Google Sheet: Menü „Finanz-Cockpit“, dann „Gemini-Schlüssel eintragen“.</p>'}</section>
-      <section class="karte"><h2>Dieses Gerät</h2><p>${appServer ? 'Regeln, Verträge und Korrekturen sind auf allen deinen Geräten gleich. Der Stil gilt je Gerät.' : 'Kündigungen, Fristen, geplante Ausgaben und der Rechner sind auf allen deinen Geräten gleich. Eigene Regeln, eigene Verträge, Brutto und der Stil bleiben auf diesem Gerät.'}</p><div class="chips">${link(e.sheetUrl, 'Google Sheet')}${link(e.ordnerUrl, 'Drive-Ordner')}<button class="knopf" data-tu="trennen">Verbindung trennen</button></div></section>`;
+      <section class="karte"><h2>Dieses Gerät</h2><p>${appServer ? 'Regeln, Verträge und Korrekturen sind auf allen deinen Geräten gleich. Der Stil gilt je Gerät.' : 'Kündigungen, Fristen, geplante Ausgaben und der Rechner sind auf allen deinen Geräten gleich. Eigene Regeln, eigene Verträge, Zakat, Brutto und der Stil bleiben auf diesem Gerät.'}</p><div class="chips">${link(e.sheetUrl, 'Google Sheet')}${link(e.ordnerUrl, 'Drive-Ordner')}<button class="knopf" data-tu="trennen">Verbindung trennen</button></div></section>`;
   }
 
   /* ---------- Bank ---------- */
@@ -969,18 +1122,27 @@ const APP = (() => {
     u.lang = v?.lang || 'de-DE'; if (v) u.voice = v; u.rate = S.design.tempo; u.onstart = () => n === nr && stoppTaste(true); u.onend = u.onerror = ende; speechSynthesis.speak(u);
   }
   function blattFrage() {
-    const bsp = ['Was habe ich ausgegeben?', 'Was war am teuersten?', 'Zeig Verträge'];
-    blatt(kopf('Frag dein Cockpit', kiAn() ? '<p>Gemini antwortet und kann sich irren. Geändert wird erst nach deinem Ja.</p>' : '<p>Gemini ist aus oder noch nicht verbunden. Seiten öffnen geht trotzdem, zum Beispiel „Zeig Verträge“.</p>') + `<form id="kform" class="blatt" novalidate><label class="feld"><span>Deine Frage</span><input name="frage" maxlength="500" autocomplete="off" enterkeyhint="send" ${Hoerer ? '' : 'autofocus'}><span class="fehler" hidden></span></label><div class="chips"><button class="knopf haupt">Fragen</button>${Hoerer ? '<button type="button" class="knopf" id="ki-mikro" data-tu="hoeren">Sprechen</button>' : ''}<button type="button" class="knopf" id="ki-stopp" data-tu="ruhe" hidden>Stopp</button></div><p class="leise" id="ki-status" role="status"></p></form><div id="ki-antwort" class="frage" aria-live="polite"></div><div class="chips">${bsp.map((b) => `<button class="chip" data-tu="beispiel">${b}</button>`).join('')}</div>`);
+    const bsp = ['Was habe ich ausgegeben?', 'Was war am teuersten?', 'Lidl ist immer Supermarkt'];
+    blatt(kopf('Frag dein Cockpit', kiAn() ? '<p>Frag etwas oder sag eine Regel, zum Beispiel „Lidl ist immer Supermarkt“. Regeln gelten sofort. Gemini kann sich irren.</p>' : '<p>Gemini ist aus oder noch nicht verbunden. Seiten öffnen und Regeln sagen geht trotzdem.</p>') + `<form id="kform" class="blatt" novalidate><label class="feld"><span>Deine Frage oder Regel</span><input name="frage" maxlength="500" autocomplete="off" enterkeyhint="send" ${Hoerer ? '' : 'autofocus'}><span class="fehler" hidden></span></label><div class="chips"><button class="knopf haupt">Fragen</button>${Hoerer ? '<button type="button" class="knopf" id="ki-mikro" data-tu="hoeren">Sprechen</button>' : ''}<button type="button" class="knopf" id="ki-stopp" data-tu="ruhe" hidden>Stopp</button></div><p class="leise" id="ki-status" role="status"></p></form><div id="ki-antwort" class="frage" aria-live="polite"></div><div class="chips">${bsp.map((b) => `<button class="chip" data-tu="beispiel">${b}</button>`).join('')}</div>`);
   }
   async function frag(text, laut) {
     text = text.trim(); ruhe(); const seite = /\b(zeig|öffne|oeffne|geh|gehe)\b/i.test(text) && Object.keys(SEITEN).find((k) => norm(text).includes(norm(SEITEN[k][0])));
-    if (seite) return geheZu(seite); if (!text) return; if (!kiAn()) return status('Gemini ist aus. Schalte es in den Einstellungen ein.');
+    if (seite) return geheZu(seite); if (!text) return;
+    const namen = namenListe(), regel = leseRegel(text, namen, S); if (regel) return regelGesagt(regel, laut);
+    if (!kiAn()) return status('Gemini ist aus. Schalte es in den Einstellungen ein.');
     const n = nr; status('Gemini denkt nach …'); $('#ki-antwort').replaceChildren(); vorschlaege = [];
     try {
+      if (/\b(regel|immer|gehört|gehören|kategorie|zuordnen|merk dir)\b/i.test(text) && !/\?\s*$/.test(text)) { const a = await reihum(() => rufe('kiFrage', regelFrage(text), [], '')), r = leseRegelAntwort(a?.text ?? a, namen, S); if (n !== nr || !$('#ki-antwort')) return; if (r) return regelGesagt(r, laut); }
       const a = await reihum(() => rufe('kiFrage', text, verlauf_, laut && S.design.stimme.startsWith('gemini:') ? S.design.stimme : '')), t = String(a?.text ?? a ?? ''); if (n !== nr || !$('#ki-antwort')) return;
       verlauf_ = [...verlauf_, { f: text, a: t }].slice(-3); vorschlaege = (a?.aktionen || []).filter((x) => ['zuordnen', 'aendereVertrag', 'speichereGeplant'].includes(x.fn)).slice(0, 3); status('');
       $('#ki-antwort').innerHTML = `<p>${h(t)}</p>` + vorschlaege.map((x, i) => `<div class="frage" id="ki-${i}"><div><strong>${h(x.titel)}</strong><p class="leise">${h(x.detail)}</p></div><div class="chips"><button class="knopf haupt" data-tu="kija" data-w="${i}">Ja</button><button class="knopf" data-tu="kinein" data-w="${i}">Nein</button></div></div>`).join(''); if (laut) sprich(t, a?.audio);
     } catch (e) { status(e.message); }
+  }
+  const namenListe = () => [...new Set(BUCHUNGEN.filter((b) => !erkenne(b).namenlos).map((b) => ordne(b, S).key))];
+  // Die Regel gilt sofort, das Fenster bleibt offen und zeigt, was verstanden wurde
+  function regelGesagt(r, laut) {
+    const satz = nimmRegel(r), n = BUCHUNGEN.filter((b) => { const o = ordne(b, S); return r.key ? o.key === r.key : o.quelle === 'du' && hat(norm(b.name) + norm(b.zweck), norm(r.wort).trim()); }).length; status('');
+    $('#ki-antwort').innerHTML = `<div class="frage"><div><strong>Regel gespeichert</strong><p>${h(satz)}</p><p class="leise">${n ? `Gilt schon für ${zahl(n, 'Buchung', 'Buchungen')} und für alle neuen.` : 'Dazu gibt es noch keine Buchung. Sie gilt, sobald eine kommt.'}</p></div><div class="chips"><button class="knopf" data-tu="regelzurueck">Rückgängig</button></div></div>`; $('#kform').elements.frage.value = ''; if (laut) sprich(satz);
   }
   function hoeren() {
     if (hoerer) return hoerer.stop(); ruhe(); const t = $('#ki-mikro'), ein = $('#kform').elements.frage; let fertig = ''; hoerer = new Hoerer(); hoerer.lang = 'de-DE'; hoerer.interimResults = true;
@@ -996,10 +1158,11 @@ const APP = (() => {
   async function mitTaste(t, text, f, gut) { const alt = t.textContent; t.disabled = true; t.textContent = text; try { await f(); melde(gut, false); } catch (e) { melde(e.message, false); } finally { t.disabled = false; t.textContent = alt; } }
   const tu = {
     frage: blattFrage, hoeren, ruhe, beispiel: (e) => { $('#kform').elements.frage.value = e.textContent; frag(e.textContent); }, probehoeren: sprichProbe, bank: blattBank, nochmal: lade, neuverbinden: () => verbindenSeite(),
+    regelzurueck() { TU.zurueck(); ruhe(); $('#ki-antwort').innerHTML = '<p class="leise">Zurückgenommen.</p>'; },
     kinein(e) { const k = $('#ki-' + e.dataset.w); ruhe(); k.innerHTML = '<p class="leise">Okay, nichts geändert.</p>'; },
     async kija(e) {
-      const a = vorschlaege[+e.dataset.w], kat = a.fn === 'zuordnen' && katAus(a.args[2], -1); ruhe();
-      if (a.fn === 'zuordnen') { if (!kat) return status('Diese Kategorie gibt es hier nicht. Ändere sie bei der Buchung.'); zuBlatt(); aendere(`Alles mit „${a.args[0]}“ ist ab jetzt ${kat}.`, (S) => { S.eigene = [{ wort: a.args[0], kat }, ...S.eigene.filter((r) => norm(r.wort) !== norm(a.args[0]))]; }); return; }
+      const a = vorschlaege[+e.dataset.w], kat = a.fn === 'zuordnen' && (katVon(a.args[2], S) || katAus(a.args[2], -1)); ruhe();
+      if (a.fn === 'zuordnen') { if (!kat) return status('Diese Kategorie gibt es hier nicht. Ändere sie bei der Buchung.'); zuBlatt(); nimmRegel({ wort: a.args[0], kat }); return; }
       e.disabled = true; e.textContent = 'Speichert …'; const vorher = structuredClone(S);
       try { await server(a.fn, ...a.args); zuBlatt(); davor = vorher; melde(a.fertig || 'Erledigt.'); } catch (x) { e.disabled = false; e.textContent = 'Ja'; status(x.message); }
     },
@@ -1056,11 +1219,11 @@ const MOTIV = {
   wolken: ['Der Stern wird heller und immer mehr Sterne gehen auf', `<i class="m-himmel"></i>${sterne}<i class="z"></i><i class="m-wolken"></i>`]
 };
 const DESIGN = { stil: 'anthrazit', zweige: 'aus', schrift: 'normal', kontrast: 'normal', spruch: 'laden', undo: 9, warn: true, tage: 30, takt: 8, bericht: true, fixzeit: 'monat', merken: 'frage', stimme: 'auto', tempo: 1.15, reihe: [], nr: 0 };
-const frisch = () => ({ ...leererStand(), design: { ...DESIGN }, gemini: { ...START.gemini }, brutto: START.brutto });
+const frisch = () => ({ ...leererStand(), design: { ...DESIGN }, gemini: { ...START.gemini }, brutto: START.brutto, regeln: { ...START.regeln }, lern: { ...START.lern }, zakat: { ...leereZakat(), ...START.zakat } });
 // Gespeichert wird sofort auf diesem Gerät, in der echten App schickt anschluss.js es weiter ans Google Sheet. Passt ein Wert nicht zum erwarteten Typ, gilt der Standard.
 const art = (x) => Array.isArray(x) ? 'liste' : typeof x, passend = (soll, ist) => Object.fromEntries(Object.entries(soll).map(([k, v]) => [k, ist?.[k] !== undefined && (k === 'rechner' || art(v) === art(ist[k])) ? ist[k] : v]));
 let ersterStart = true;
-function ladeStand() { try { const x = JSON.parse(localStorage.getItem(SPEICHER)); if (x) { ersterStart = false; return { ...passend(frisch(), x), design: passend(DESIGN, x.design), gemini: { ...x.gemini, ...START.gemini } }; } } catch { /* unlesbar oder gesperrt: frisch anfangen */ } return frisch(); }
+function ladeStand() { try { const x = JSON.parse(localStorage.getItem(SPEICHER)); if (x) { ersterStart = false; return umziehen({ ...passend(frisch(), x), design: passend(DESIGN, x.design), gemini: { ...x.gemini, ...START.gemini }, zakat: passend(leereZakat(), x.zakat) }); } } catch { /* unlesbar oder gesperrt: frisch anfangen */ } return frisch(); }
 function speichere() { try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch { /* Speicher gesperrt: App läuft ohne Merken weiter */ } APP?.geaendert(); }
 let S = ladeStand();
 const Z = { seite: 'uebersicht', monat: STAND.slice(0, 7), kat: '', suche: '', umfang: 'alle', probe: 'LIDL SAGT DANKE 4471' };
@@ -1069,6 +1232,7 @@ const SEITEN = {
   buchungen: ['Buchungen', '<path d="M4 6h16M4 12h16M4 18h10"/>'],
   vertraege: ['Verträge', '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h5"/>'],
   fixkosten: ['Fixkosten', '<path d="M7 4v3M17 4v3M4 7h16v13H4zM4 11h16M8 15h.01M12 15h.01M16 15h.01"/>'],
+  zakat: ['Zakat', '<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5.5c0 1.7 3.1 3 7 3s7-1.3 7-3V6.5M5 12v5.5c0 1.7 3.1 3 7 3s7-1.3 7-3V12"/>'],
   zuordnung: ['Zuordnung', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'],
   sparen: ['Sparen', '<path d="M4 7l6 6 4-4 6 7M20 11v5h-5"/>'],
   versicherungen: ['Versicherungen', '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'],
@@ -1076,9 +1240,10 @@ const SEITEN = {
   rechner: ['Eigene Fixkosten', '<path d="M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>', 'Rechner'],
   einstellungen: ['Einstellungen', '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>']
 };
-const REIHE = ['uebersicht', 'buchungen', 'vertraege', 'fixkosten', 'arbeit', 'rechner', 'sparen', 'versicherungen', 'zuordnung'];
+const REIHE = ['uebersicht', 'buchungen', 'vertraege', 'fixkosten', 'zakat', 'arbeit', 'rechner', 'sparen', 'versicherungen', 'zuordnung'];
 // Wer seine Reihenfolge schon vor den Fixkosten geändert hat, bekommt sie an der Stelle von Sparen
-const reihe = () => { const r = S.design.reihe.flatMap((k) => k === 'sparen' && !S.design.reihe.includes('fixkosten') ? ['fixkosten'] : [k]).filter((k, i, a) => REIHE.includes(k) && a.indexOf(k) === i); return [...r, ...REIHE.filter((k) => !r.includes(k)), 'einstellungen']; };
+const reihe = () => { const r = S.design.reihe.flatMap((k) => k === 'sparen' && !S.design.reihe.includes('fixkosten') ? ['fixkosten'] : [k]).filter((k, i, a) => REIHE.includes(k) && a.indexOf(k) === i); REIHE.filter((k) => !r.includes(k)).forEach((k) => r.splice(REIHE.indexOf(k), 0, k)); return [...r, 'einstellungen']; };
+const weit = matchMedia('(min-width: 1200px)'), leiste = () => weit.matches ? 6 : 4;
 const bild = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SEITEN[k][1]}</svg>`;
 
 /* ---------- Werte: einzige Quelle für alle Seiten ---------- */
@@ -1089,6 +1254,7 @@ function rechne() {
   BUCHUNGEN.forEach((b) => { const o = ordne(b, S); quelle[o.quelle]++; anzahl[o.key] = (anzahl[o.key] || 0) + 1; });
   W = { V, quelle, anzahl, E: erwartet(Z.monat, BUCHUNGEN, S, V, STAND), M: monatswerte(Z.monat, BUCHUNGEN, S, V), offen: BUCHUNGEN.filter((b) => ordne(b, S).kat === OFFEN), alle, jahr: fensterVon(alle, Z.monat).map((m) => erwartet(m, BUCHUNGEN, S, V, STAND)) };
   const je = alle.slice(-12).map((ym) => ({ ym, cent: summe(BUCHUNGEN.filter((b) => b.d.startsWith(ym) && ordne(b, S).kat === 'Gehalt'), (b) => b.cent) })), da = je.filter((m) => m.cent > 0);
+  W.Zk = zakatRechnung(S, BUCHUNGEN, STAND);
   W.gehalt = { je, schnitt: da.length ? Math.round(summe(da, (m) => m.cent) / da.length) : 0, max: Math.max(0, ...da.map((m) => m.cent)) };
 }
 const zeitraum = (M) => { const a = M[0].ym, z = M.at(-1).ym; return a.slice(0, 4) === z.slice(0, 4) ? 'im Jahr ' + z.slice(0, 4) : `${monatName(a)} bis ${monatName(z)}`; };
@@ -1098,16 +1264,32 @@ const katListe = () => Object.entries(W.M.kat).filter(([, c]) => c > 0).sort((a,
 const pfeil = (n) => { const m = W.alle[W.alle.indexOf(Z.monat) + n]; return `<button class="pfeil" id="pfeil${n}" data-tu="monat" data-w="${m || ''}" ${m ? '' : 'disabled'} aria-label="${n < 0 ? 'Monat davor' : 'Monat danach'}"><svg viewBox="0 0 20 20"><path d="${n < 0 ? 'M12 4l-6 6 6 6' : 'M8 4l6 6-6 6'}"/></svg></button>`; };
 const monatswahl = (h = 'h2') => `<div class="monatwahl"><${h}>${monatName(Z.monat)}</${h}>${pfeil(-1)}${pfeil(1)}</div>`;
 const jahr = () => { const max = Math.max(...W.jahr.map((m) => Math.abs(m.ueb)), 1); return `<div class="monate" role="group" aria-label="Monat wählen">${W.jahr.map((m) => `<button id="m-${m.ym}" class="${m.ueb < 0 ? 'rot' : ''}" data-tu="monat" data-w="${m.ym}" aria-pressed="${m.ym === Z.monat}" aria-label="${monatName(m.ym)}, ${m.ueb < 0 ? 'Minus' : 'übrig'} ${eur(Math.abs(m.ueb), 1)}"><span><i data-g="height|j:${m.ym}" style="--h:${Math.max(3, Math.round(Math.abs(m.ueb) / max * (m.ueb < 0 ? 22 : 68)))}px;--p:${Math.max(0, m.ueb / max).toFixed(3)}"><b class="z"></b></i></span>${breit.matches ? monatName(m.ym, false) : monatName(m.ym, false)[0]}</button>`).join('')}</div>`; };
+const nenne = (o) => katText(voll(o));
 const herkunft = (o) => o.quelle === 'gemini' ? ', Gemini ' + o.p + ' %' : o.quelle === 'du' ? ', von dir' : '';
-const buchungZeile = (b) => { const o = ordne(b, S); return `<li data-flip="${b.id}"><button class="zeile" id="z-${b.id}" data-tu="buchung" data-w="${b.id}"><span class="mitte"><strong>${h(o.name)}</strong><small class="${o.kat === OFFEN ? 'plus' : ''}">${h(o.kat)}${herkunft(o)}</small></span><span class="rechts zahl">${b.cent > 0 ? '+' : ''}${eur(b.cent)}</span></button></li>`; };
-const frage = (b) => { const o = ordne(b, S); return `<div class="frage" data-flip="f:${b.id}" id="f-${b.id}"><div class="oben"><span>${h(o.name)}</span><span class="zahl">${eur(b.cent)}</span></div><p class="roh">${h([b.name, b.zweck].filter(Boolean).join(', '))}<br>${datum(b.d)}</p><div class="chips">${o.rat ? `<button class="chip" data-tu="setze" data-b="${b.id}" data-w="${h(o.rat)}">Vielleicht ${h(o.rat)}</button>` : ''}<button class="chip" data-tu="buchung" data-w="${b.id}">Kategorie wählen</button></div></div>`; };
-const offenKarte = () => W.offen.length ? `<section class="karte hinweis" data-flip="offen"><h2>${zahl(W.offen.length, 'Buchung ist', 'Buchungen sind')} unsicher</h2><p>Hier weiß die App nicht genug. Wähl die Kategorie selbst.</p>${W.offen.map(frage).join('')}</section>` : `<section class="karte"><h2>Alles zugeordnet</h2><p>Gerade wartet nichts auf dich.</p></section>`;
+const buchungZeile = (b) => { const o = ordne(b, S); return `<li data-flip="${b.id}"><button class="zeile" id="z-${b.id}" data-tu="buchung" data-w="${b.id}"><span class="mitte"><strong>${h(o.name)}</strong><small class="${o.kat === OFFEN ? 'plus' : ''}">${h(nenne(o))}${herkunft(o)}</small></span><span class="rechts zahl">${b.cent > 0 ? '+' : ''}${eur(b.cent)}</span></button></li>`; };
+const frage = (b, g = [b]) => { const o = ordne(b, S); return `<div class="frage" data-flip="f:${b.id}" id="f-${b.id}"><div class="oben"><span>${h(o.name)}</span><span class="zahl">${eur(summe(g, (x) => x.cent))}</span></div><p class="roh">${h([b.name, b.zweck].filter(Boolean).join(', '))}<br>${g.length > 1 ? zahl(g.length, 'Buchung', 'Buchungen') + ', zuletzt am ' : ''}${datum(b.d)}</p><div class="chips">${o.rat ? `<button class="chip" data-tu="setze" data-b="${b.id}" data-w="${h(o.rat)}">Vielleicht ${h(katText(o.rat))}</button>` : ''}<button class="chip" data-tu="buchung" data-w="${b.id}">Kategorie wählen</button></div></div>`; };
+// Gleicher Name, eine Frage. Die Antwort gilt dann für alle.
+const offenGruppen = () => { const G = new Map(); W.offen.forEach((b) => { const k = erkenne(b).namenlos ? b.id : ordne(b, S).key; G.set(k, [...(G.get(k) || []), b]); }); return [...G.values()].sort((a, b) => b.length - a.length); };
+function offenKarte() {
+  if (!W.offen.length) return `<section class="karte"><h2>Alles zugeordnet</h2><p>Gerade wartet nichts auf dich.</p></section>`;
+  const G = offenGruppen(), n = 5 * (Z.fragen || 1), rat = G.filter((g) => ordne(g[0], S).rat && !erkenne(g[0]).namenlos).length;
+  return `<section class="karte hinweis" data-flip="offen"><h2>${zahl(W.offen.length, 'Buchung ist', 'Buchungen sind')} unsicher</h2><p>Eine Antwort gilt für alle vom selben Namen, auch für künftige.</p>${rat > 1 ? `<button class="knopf haupt" data-tu="alleraten">Alle ${rat} Vorschläge übernehmen</button>` : ''}${G.slice(0, n).map((g) => frage(g[0], g)).join('')}${G.length > n ? `<button class="knopf" data-tu="mehrfragen">Weitere zeigen (${G.length - n})</button>` : ''}</section>`;
+}
+// Beim zweiten Mal derselbe Name: einmal nachfragen, danach macht die App es allein
+const lernKarte = () => { const L = lernFragen(BUCHUNGEN, S); return L.length ? `<section class="karte hinweis" data-flip="lernen"><h2>Habe ich das richtig gelernt?</h2>${L.slice(0, 4).map((b) => { const o = ordne(b, S); return `<div class="frage" data-flip="l:${b.id}"><div class="oben"><span>${h(o.name)}</span><span class="zahl">${eur(b.cent)}</span></div><p>Neu am ${datum(b.d)}. Wieder ${h(nenne(o))}?</p><div class="chips"><button class="chip" data-tu="gelernt" data-w="${h(o.key)}">Ja, ab jetzt immer</button><button class="chip" data-tu="buchung" data-w="${b.id}">Nein, ändern</button></div></div>`; }).join('')}</section>` : ''; };
+// Alles, was als Nächstes abgeht, der Reihe nach
+function abbuchungen() {
+  const L = [...aktive().map((v) => ({ d: v.naechste, name: v.name, cent: v.betrag, key: v.key })), ...S.geplant.filter((g) => g.d > STAND).map((g) => ({ d: g.d, name: g.text, cent: g.cent, id: g.id }))].sort((a, b) => a.d < b.d ? -1 : 1), bis = plusTage(STAND, 30);
+  if (!L.length) return '<p>Noch nichts erkannt. Trag einen Vertrag ein, dann steht er hier mit Datum.</p>';
+  const wann = (d) => { const n = tageBis(d), t = datum(d, { weekday: 'short', day: 'numeric', month: 'long', ...(d.slice(0, 4) !== STAND.slice(0, 4) && { year: 'numeric' }) }); return n === 1 ? t + ', morgen' : n <= 14 ? `${t}, in ${n} Tagen` : t; };
+  return `<p class="leise">${zaehlt('bald', summe(L.filter((x) => x.d <= bis), (x) => x.cent))} in den nächsten 30 Tagen</p><ul class="liste">${L.map((x) => { const innen = `<span class="mitte"><strong>${h(x.name)}</strong><small>${wann(x.d)}</small></span><span class="rechts zahl">${eur(x.cent)}</span>`; return `<li data-flip="n:${h(x.key || x.id)}">${x.key ? `<button class="zeile" data-tu="vertrag" data-w="${h(x.key)}">${innen}</button>` : `<div class="zeile">${innen}</div>`}</li>`; }).join('')}</ul>`;
+}
+const davon = () => { const U = {}; BUCHUNGEN.forEach((b) => { if (!b.d.startsWith(Z.monat)) return; const o = ordne(b, S); if (o.kat === Z.kat) U[o.unter] = (U[o.unter] || 0) - b.cent; }); const L = Object.entries(U).filter(([u, c]) => u && c > 0).sort((a, b) => b[1] - a[1]); return L.length ? `<p class="leise">Davon ${L.map(([u, c]) => h(u) + ' ' + eur(c)).join(', ')}</p>` : ''; };
 
 const SEITE = {
   uebersicht() {
     if (APP && !BUCHUNGEN.length) return `<div class="titel"><h1>Übersicht</h1></div>${APP.hinweise()}${APP.standZeile()}`;
     const { E, V } = W, K = katListe(), minus = E.ueb < 0, p = prozente([E.fix, E.vari, E.ueb]), gehalt = BUCHUNGEN.some((b) => b.d.startsWith(Z.monat) && ordne(b, S).kat === 'Gehalt');
-    const bald = [...V.filter((v) => v.aktiv).map((v) => [v.naechste, () => vertragZeile(v)]), ...S.geplant.filter((g) => g.d > STAND).map((g) => [g.d, () => `<li data-flip="${g.id}"><div class="zeile"><span class="mitte"><strong>${h(g.text)}</strong><small>geplant, am ${datum(g.d)}</small></span><span class="rechts zahl">${eur(g.cent)}</span></div></li>`])].sort((a, b) => a[0] < b[0] ? -1 : 1).slice(0, 5);
     const eilig = S.design.warn ? V.filter((v) => v.aktiv && v.bis && tageBis(v.bis) >= 0 && tageBis(v.bis) <= S.design.tage) : [], posten = (n, c, f, z) => `<li>${f ? `<i style="--f:${f}"></i>` : ''}<span>${n}</span><span class="zahl">${zaehlt(z, c)}</span></li>`;
     return `${monatswahl('h1')}
     <section class="karte haupt-zahl"><div><p class="was">${minus ? '' : '<i></i>'}<span>${minus ? 'Im Minus' : E.offen ? 'Bleibt voraussichtlich übrig' : 'Übrig'}${p ? ', ' + zaehlt('p-ueb', p[2], 'p') : ''}</span></p><strong class="gross zahl ${minus ? 'rottext' : ''}" id="gross">${zaehlt('gross', E.ueb)}</strong></div>
@@ -1115,25 +1297,26 @@ const SEITE = {
       <ul class="posten">${posten('Einnahmen' + (E.offen && !gehalt ? ' (erwartet)' : ''), E.ein, '', 'ein')}${posten('Fixkosten' + (p ? ', ' + zaehlt('p-fix', p[0], 'p') : ''), E.fix, 'var(--grau)', 'fix')}${posten('Ausgaben' + (p ? ', ' + zaehlt('p-vari', p[1], 'p') : ''), E.vari, 'var(--grau-hell)', 'vari')}</ul>
       ${E.offen ? `<p class="leise">${gehalt ? 'Der Monat läuft noch. Offene Fixkosten und übliche Ausgaben sind eingerechnet.' : 'Der Monat läuft noch. Gehalt, offene Fixkosten und übliche Ausgaben sind eingerechnet.'}</p>` : ''}</section>
     <div class="spalten"><div class="breit"><section class="karte"><h2>Ausgaben im Laufe des Monats</h2><p class="leise">Ohne Fixkosten, Tag für Tag zusammengezählt.</p>${kurve()}</section>
-      <section class="karte"><h2>Wohin dein Einkommen geht</h2>${saeulen()}</section>
-      <section class="karte"><h2>Übrig ${zeitraum(W.jahr)}</h2>${jahr()}</section></div>
-    <div class="schmal">${APP ? APP.hinweise() : ''}${eilig.length ? `<section class="karte hinweis"><h2>Kündigungsfrist läuft ab</h2><ul class="liste">${eilig.map((v) => `<li><button class="zeile" data-tu="vertrag" data-w="${h(v.key)}"><span class="mitte"><strong>${h(v.name)}</strong><small>kündbar bis ${datum(v.bis)}</small></span><span class="rechts zahl">${zahl(tageBis(v.bis), 'Tag', 'Tage')}</span></button></li>`).join('')}</ul></section>` : ''}${W.offen.length ? `<section class="karte hinweis" data-flip="offen"><header><h2>${zahl(W.offen.length, 'Buchung', 'Buchungen')} unsicher</h2><button class="knopf blank" data-tu="seite" data-w="buchungen">Ansehen</button></header></section>` : ''}
-      <section class="karte"><header><h2>Ausgaben nach Kategorie</h2>${E.offen ? '<span class="leise">bis heute</span>' : ''}</header>${K.length ? katBalken(K, 1) : '<p>In diesem Monat gibt es noch keine Ausgaben.</p>'}</section>
-      <section class="karte"><header><h2>Nächste Abbuchungen</h2><button class="knopf blank" data-tu="seite" data-w="vertraege">Alle</button></header><ul class="liste">${bald.map((x) => x[1]()).join('')}</ul></section>${APP ? APP.standZeile() : ''}</div></div>`;
+      <section class="karte"><h2>Wohin dein Einkommen geht</h2>${saeulen()}</section></div>
+    <div class="neben"><section class="karte"><h2>Übrig ${zeitraum(W.jahr)}</h2>${jahr()}</section>
+      <section class="karte"><header><h2>Ausgaben nach Kategorie</h2>${E.offen ? '<span class="leise">bis heute</span>' : ''}</header>${K.length ? katBalken(K, 1) : '<p>In diesem Monat gibt es noch keine Ausgaben.</p>'}</section></div>
+    <div class="schmal">${APP ? APP.hinweise() : ''}${zakatHinweis()}${lernKarte()}${eilig.length ? `<section class="karte hinweis"><h2>Kündigungsfrist läuft ab</h2><ul class="liste">${eilig.map((v) => `<li><button class="zeile" data-tu="vertrag" data-w="${h(v.key)}"><span class="mitte"><strong>${h(v.name)}</strong><small>kündbar bis ${datum(v.bis)}</small></span><span class="rechts zahl">${zahl(tageBis(v.bis), 'Tag', 'Tage')}</span></button></li>`).join('')}</ul></section>` : ''}${W.offen.length ? `<section class="karte hinweis" data-flip="offen"><header><h2>${zahl(W.offen.length, 'Buchung', 'Buchungen')} unsicher</h2><button class="knopf blank" data-tu="seite" data-w="buchungen">Ansehen</button></header></section>` : ''}
+      <section class="karte"><header><h2>Nächste Abbuchungen</h2><button class="knopf blank" data-tu="seite" data-w="vertraege">Verträge</button></header>${abbuchungen()}</section>${APP ? APP.standZeile() : ''}</div></div>`;
   },
   buchungen() {
     const kats = katListe().map(([k]) => k), extra = Z.kat && !kats.includes(Z.kat) ? [Z.kat] : [], w = W.M;
     return `<div class="titel"><h1>Buchungen</h1><p>Tippe auf eine Buchung, wenn die Kategorie nicht stimmt.</p></div>
-    <div class="spalten"><div class="breit"><section class="karte"><header>${monatswahl()}</header><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', Z.kat ? w.kat[Z.kat] || 0 : w.fix + w.vari)}</span><p class="leise">${Z.kat ? h(Z.kat) + ' in diesem Monat' : 'in diesem Monat ausgegeben'}</p></div>
+    <div class="spalten"><div class="breit"><section class="karte"><header>${monatswahl()}</header><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', Z.kat ? w.kat[Z.kat] || 0 : w.fix + w.vari)}</span><p class="leise">${Z.kat ? h(Z.kat) + ' in diesem Monat' : 'in diesem Monat ausgegeben'}</p>${Z.kat ? davon() : ''}</div>
       <div class="zwei"><label class="feld"><span>Suchen</span><input id="suche" type="search" value="${h(Z.suche)}" autocomplete="off"></label><label class="feld"><span>Kategorie</span><select id="kat"><option value="">Alle</option>${[...kats, ...extra].map((k) => `<option ${k === Z.kat ? 'selected' : ''}>${h(k)}</option>`).join('')}</select></label></div><div id="treffer">${treffer()}</div></section></div>
-    <div class="schmal zuerst">${offenKarte()}${geplantKarte()}</div></div>`;
+    <div class="schmal zuerst">${lernKarte()}${offenKarte()}${geplantKarte()}</div></div>`;
   },
   vertraege() {
     const { V } = W, an = V.filter((v) => v.aktiv), aus = V.filter((v) => !v.aktiv), s = vertragsSumme(V);
     return `<div class="titel"><h1>Verträge</h1><p>Was regelmäßig abgeht, erkennt die App von selbst. Fehlt einer, trag ihn ein.</p></div>
     <div class="spalten"><div class="breit"><section class="karte"><h2>Laufend</h2><ul class="liste">${an.map(vertragZeile).join('')}</ul></section>
       ${aus.length ? `<section class="karte"><h2>Zählt nicht mehr mit</h2><ul class="liste">${aus.map(vertragZeile).join('')}</ul></section>` : ''}</div>
-    <div class="schmal zuerst"><section class="karte"><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', s)}</span><p>im Monat für ${zahl(an.length, 'Vertrag', 'Verträge')}, ${zaehlt('jahr', s * 12, 'r')} im Jahr</p></div><button class="knopf haupt" data-tu="neu">Vertrag hinzufügen</button></section><section class="karte"><h2>Im Monat nach Kategorie</h2>${katBalken(Object.entries(an.reduce((a, v) => (a[v.kat] = (a[v.kat] || 0) + imMonat(v), a), {})).sort((a, b) => b[1] - a[1]))}</section></div></div>`;
+    <div class="neben"><section class="karte"><h2>Im Monat nach Kategorie</h2>${katBalken(Object.entries(an.reduce((a, v) => (a[v.kat] = (a[v.kat] || 0) + imMonat(v), a), {})).sort((a, b) => b[1] - a[1]))}</section></div>
+    <div class="schmal zuerst"><section class="karte"><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', s)}</span><p>im Monat für ${zahl(an.length, 'Vertrag', 'Verträge')}, ${zaehlt('jahr', s * 12, 'r')} im Jahr</p></div><button class="knopf haupt" data-tu="neu">Vertrag hinzufügen</button></section>${fristenKarte()}</div></div>`;
   },
   zuordnung() {
     const regeln = [...S.eigene.map((r, i) => ({ art: 'eigene', id: i, text: 'Text enthält „' + r.wort + '“', kat: r.kat })), ...Object.entries(S.regeln).map(([k, kat]) => ({ art: 'regeln', id: k, text: k, kat }))], q = W.quelle;
@@ -1141,11 +1324,12 @@ const SEITE = {
     const muster = {}; [...HAENDLER, ...ALLGEMEIN].forEach((x) => (muster[x.kat] ||= []).push(x.name ? schoen(x.wort) : x.wort.toLowerCase().replace(/ae/g, 'ä').replace(/oe/g, 'ö')));
     return `<div class="titel"><h1>Zuordnung</h1><p>Zuerst zählt, was du festlegst. Dann der Händlername, und nur beim Rest fragt die App Gemini.</p></div>
     <div class="spalten"><div class="breit"><section class="karte"><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', Math.floor((q.liste + q.gemini) / (BUCHUNGEN.length || 1) * 100), 'p')}</span><p>der Buchungen automatisch zugeordnet</p></div><ul class="liste">${teil('liste', 'Am Händlernamen erkannt', 'Lidl, Aral, HUK und viele mehr')}${teil('gemini', 'Von Gemini zugeordnet', 'unbekannte Namen')}${teil('du', 'Von dir festgelegt', 'deine Regeln und Korrekturen')}${teil('offen', 'Unsicher', 'wartet auf dich')}</ul></section>
-      <section class="karte"><h2>Deine Regeln</h2>${regeln.length ? `<ul class="liste">${regeln.map((r) => `<li data-flip="r:${h(r.text)}"><div class="zeile"><span class="mitte"><strong>${h(r.text)}</strong><small>${h(r.kat)}</small></span><button class="knopf blank" data-tu="regelweg" data-art="${r.art}" data-w="${h(r.id)}" aria-label="Regel ${h(r.text)} löschen">Löschen</button></div></li>`).join('')}</ul>` : '<p>Noch keine. Sobald du die Kategorie eines Ladens änderst, steht die Regel hier.</p>'}<button class="knopf" data-tu="regelneu">Eigene Regel anlegen</button></section></div>
+      <section class="karte"><h2>Deine Regeln</h2>${regeln.length ? `<ul class="liste">${regeln.map((r) => `<li data-flip="r:${h(r.text)}"><div class="zeile"><span class="mitte"><strong>${h(r.text)}</strong><small>${h(katText(r.kat))}</small></span><button class="knopf blank" data-tu="regelweg" data-art="${r.art}" data-w="${h(r.id)}" aria-label="Regel ${h(r.text)} löschen">Löschen</button></div></li>`).join('')}</ul>` : '<p>Noch keine. Sobald du die Kategorie eines Ladens änderst, steht die Regel hier.</p>'}<button class="knopf" data-tu="regelneu">Eigene Regel anlegen</button>${APP ? '<p class="leise">Oder sag sie über das Mikrofon oben: „Lidl ist immer Supermarkt“.</p>' : ''}</section></div>
+    <div class="neben"><section class="karte"><h2>Unterkategorien</h2><ul class="liste">${KATEGORIEN.filter((k) => UNTER[k] || S.unter[k]?.length).map((k) => `<li style="padding:12px 0"><strong style="color:var(--text);font-weight:500">${k}</strong><p class="leise">${(UNTER[k] || []).join(', ')}</p>${(S.unter[k] || []).map((u) => `<div class="zeile" data-flip="u:${h(k + u)}"><span>${h(u)}</span><button class="knopf blank" data-tu="unterweg" data-k="${k}" data-w="${h(u)}" aria-label="Unterkategorie ${h(u)} löschen">Löschen</button></div>`).join('')}</li>`).join('')}</ul><button class="knopf" data-tu="unterneu">Unterkategorie anlegen</button></section></div>
     <div class="schmal"><section class="karte"><button class="schalter" role="switch" id="gemini" aria-checked="${S.geminiAn}" data-tu="gemini"><span><strong>Gemini fragen</strong><br><span class="leise">${APP ? 'Bei Namen, die die App nicht kennt' : 'In dieser Vorschau sind die Antworten nachgestellt'}</span></span><i></i></button>
       ${S.geminiAn ? `<fieldset><legend>Wann soll Gemini lieber dich fragen?</legend><div class="wahl">${[[60, 'Selten'], [75, 'Normal'], [90, 'Oft']].map(([w, n]) => `<button id="s-${w}" data-tu="schwelle" data-w="${w}" aria-pressed="${S.schwelle === w}">${n}</button>`).join('')}</div></fieldset><p class="leise">Unter ${S.schwelle} % Sicherheit landet eine Buchung bei „Unsicher“.</p>` : ''}</section>
       <section class="karte"><h2>Buchungstext ausprobieren</h2><label class="feld"><span>Text aus dem Kontoauszug</span><input id="probe" value="${h(Z.probe)}" autocomplete="off"></label><p id="ergebnis" aria-live="polite">${probe()}</p></section>
-      <section class="karte"><details><summary>Diese Händler kennt die App</summary><ul class="liste">${Object.entries(muster).map(([k, w]) => `<li style="padding:12px 0"><strong style="color:var(--text);font-weight:500">${k}</strong><p class="leise">${h([...new Set(w)].join(', '))}</p></li>`).join('')}</ul></details></section></div></div>`;
+      <section class="karte"><details><summary>Diese Händler kennt die App</summary><ul class="liste">${Object.entries(muster).map(([k, w]) => `<li style="padding:12px 0"><strong style="color:var(--text);font-weight:500">${katText(k)}</strong><p class="leise">${h([...new Set(w)].join(', '))}</p></li>`).join('')}</ul></details></section></div></div>`;
   }
 };
 /* ---------- Diagramme ---------- */
@@ -1209,7 +1393,7 @@ function fixDiagramm() {
 function zeigeFixTag(i) { Z.ftag = { m: Z.monat, i }; $('#ftag').value = i; $('#ftag').setAttribute('aria-valuetext', tagText(i)); $('#lies-ftag').innerHTML = liesTag(i); $('#tage .spur').style.left = i / 31 * 100 + '%'; document.querySelectorAll('#tage span').forEach((s, n) => s.classList.toggle('an', n === i)); }
 const eintragen = [['Wohnen', 'Wohnkosten'], ['Energie', 'Energiekosten'], ['Versicherungen', 'Versicherung'], ['Sonstiges', 'Etwas anderes']];
 // Steht im selben Bereich schon etwas, könnte es doppelt zählen
-const schonDa = (kat) => { const L = aktive().filter((v) => v.kat === kat); return L.length ? `Schon dabei: ${L.map((v) => h(v.name) + ' ' + eur(v.betrag)).join(', ')}. Trag nur ein, was hier noch fehlt.` : ''; };
+const schonDa = (kat) => { const L = aktive().filter((v) => v.kat === teile(kat).kat); return L.length ? `Schon dabei: ${L.map((v) => h(v.name) + ' ' + eur(v.betrag)).join(', ')}. Trag nur ein, was hier noch fehlt.` : ''; };
 function bruttoErgebnis() {
   const n = W.gehalt.schnitt, b = S.brutto, ab = b - n; if (!b) return '<p>Trag ein, was auf deiner Lohnabrechnung als Brutto steht. Dann siehst du, wie viel davon bei dir ankommt.</p>';
   if (!n) return '<p>Sobald ein Gehalt auf dem Konto erkannt ist, siehst du hier den Vergleich.</p>'; if (ab < 0) return `<p class="rottext">Das Brutto muss höher sein als dein Netto von ${eur(n)}.</p>`;
@@ -1225,22 +1409,22 @@ Object.assign(SEITE, {
     <section class="karte haupt-zahl">${seg('fixzeit', [['tag', 'Am Tag'], ['monat', 'Im Monat'], ['jahr', 'Im Jahr']])}<div><p class="was"><i></i><span>Fixkosten ${wann}</span></p><strong class="gross zahl" id="gross">${zaehlt('gross', f)}</strong></div>
       ${n ? `<div class="anteil" aria-hidden="true"><i data-g="flexGrow|f-f" style="--f:var(--gold);flex:${Math.max(f, 1)}"></i>${rest > 0 ? `<i data-g="flexGrow|f-r" style="--f:var(--grau);flex:${rest}"></i>` : ''}</div>
       <ul class="posten">${zeile('Nettogehalt', n, 'f-n')}${zeile(`Fixkosten, ${p} %`, f, 'f-f', 'var(--gold)')}${zeile('Bleibt danach', rest, 'f-r', 'var(--grau)')}</ul><p class="leise">Dein Netto ist der Durchschnitt aus deinen Gehältern der letzten 12 Monate. Jahres- und Halbjahresbeiträge sind umgerechnet.</p>` : '<p>Sobald ein Gehalt auf dem Konto erkannt ist, siehst du hier, was danach bleibt.</p>'}</section>
-    <div class="spalten"><div class="breit"><section class="karte"><h2>Welcher Tag was kostet</h2>${monatswahl('h3')}${fixDiagramm()}</section>
-      <section class="karte"><h2>Was dich am meisten kostet</h2>${A.length ? `<ul class="liste ganz">${A.map((v) => `<li data-flip="x:${h(v.key)}"><button class="zeile" data-tu="vertrag" data-w="${h(v.key)}"><span class="mitte"><strong>${h(v.name)}</strong><small>${h(v.kat)}, ${TAKT[v.proJahr]}${v.proJahr < 12 ? ' ' + eur(v.betrag) : ''}</small><span class="balken"><i data-g="width|x:${h(v.key)}" style="--w:${(imJahr(v) / max * 100).toFixed(1)}%"></i></span></span><span class="rechts zahl">${zaehlt('x:' + v.key, Math.round(imJahr(v) / teil))}<small>${wann}</small></span></button></li>`).join('')}</ul>` : '<p>Noch nichts erkannt. Trag deine erste feste Ausgabe ein, zum Beispiel die Miete.</p>'}</section></div>
+    <div class="spalten"><div class="breit"><section class="karte"><h2>Welcher Tag was kostet</h2>${monatswahl('h3')}${fixDiagramm()}</section></div>
+    <div class="neben"><section class="karte"><h2>Was dich am meisten kostet</h2>${A.length ? `<ul class="liste ganz">${A.map((v) => `<li data-flip="x:${h(v.key)}"><button class="zeile" data-tu="vertrag" data-w="${h(v.key)}"><span class="mitte"><strong>${h(v.name)}</strong><small>${h(nenne(v))}, ${TAKT[v.proJahr]}${v.proJahr < 12 ? ' ' + eur(v.betrag) : ''}</small><span class="balken"><i data-g="width|x:${h(v.key)}" style="--w:${(imJahr(v) / max * 100).toFixed(1)}%"></i></span></span><span class="rechts zahl">${zaehlt('x:' + v.key, Math.round(imJahr(v) / teil))}<small>${wann}</small></span></button></li>`).join('')}</ul>` : '<p>Noch nichts erkannt. Trag deine erste feste Ausgabe ein, zum Beispiel die Miete.</p>'}</section></div>
     <div class="schmal"><section class="karte"><h2>Selbst eintragen</h2><p>Fehlt etwas? Dann trag es ein, es zählt sofort mit.</p><div class="chips">${eintragen.map(([k, t]) => `<button class="chip" data-tu="neu" data-w="${k}" data-t="${t}">${t}</button>`).join('')}</div></section>
       <section class="karte"><h2>Was wäre wenn?</h2><p>Rechne mit eigenen Fixkosten, zum Beispiel für eine neue Wohnung.</p><button class="knopf" data-tu="seite" data-w="rechner">Eigene Fixkosten durchrechnen</button></section></div></div>`;
   },
   sparen() {
     const A = aktive(), weg = A.filter((v) => S.wert[v.key] === 'weg'), s = summe(weg, imMonat), T = A.filter((v) => v.teurer?.um > 0), r = ruecklage(W.V);
     return `<div class="titel"><h1>Sparen</h1><p>Entscheide bei jedem Vertrag, ob er dir wichtig ist. Was weg kann, rechnet die App zusammen.</p></div>
-    <div class="spalten"><div class="breit"><section class="karte"><h2>Deine Verträge</h2><ul class="liste">${A.map((v, i) => `<li class="wert" data-flip="w:${h(v.key)}"><div class="zeile"><span class="mitte"><strong>${h(v.name)}</strong><small>${h(v.kat)}</small></span><span class="rechts zahl">${eur(imMonat(v))}<small>im Monat</small></span></div><div class="wahl" role="group" aria-label="${h(v.name)} bewerten">${[['wichtig', 'Wichtig'], ['weg', 'Kann weg']].map(([w, n]) => `<button id="w-${i}-${w}" data-tu="wert" data-k="${h(v.key)}" data-w="${w}" aria-pressed="${S.wert[v.key] === w}">${n}</button>`).join('')}</div></li>`).join('')}</ul></section></div>
+    <div class="spalten"><div class="breit"><section class="karte"><h2>Deine Verträge</h2><ul class="liste">${A.map((v, i) => `<li class="wert" data-flip="w:${h(v.key)}"><div class="zeile"><span class="mitte"><strong>${h(v.name)}</strong><small>${h(nenne(v))}</small></span><span class="rechts zahl">${eur(imMonat(v))}<small>im Monat</small></span></div><div class="wahl" role="group" aria-label="${h(v.name)} bewerten">${[['wichtig', 'Wichtig'], ['weg', 'Kann weg']].map(([w, n]) => `<button id="w-${i}-${w}" data-tu="wert" data-k="${h(v.key)}" data-w="${w}" aria-pressed="${S.wert[v.key] === w}">${n}</button>`).join('')}</div></li>`).join('')}</ul></section></div>
+    <div class="neben"><section class="karte"><h2>Teurer geworden</h2>${T.length ? `<ul class="liste">${T.map(vertragZeile).join('')}</ul>` : '<p>Kein laufender Vertrag ist dieses Jahr teurer geworden.</p>'}</section>
+      <section class="karte"><h2>Rücklage</h2><p>Leg ${eur(r)} im Monat zurück. Dann sind alle Beiträge gedeckt, die nur alle paar Monate kommen.</p></section></div>
     <div class="schmal zuerst"><section class="karte"><div><p>So viel sparst du im Monat</p><strong class="gross mittel zahl" id="gross">${zaehlt('gross', s)}</strong></div><p>${weg.length ? `Wenn du ${zahl(weg.length, 'Vertrag', 'Verträge')} kündigst. Im Jahr sind das ${zaehlt('jahr', summe(weg, (v) => v.betrag * v.proJahr))}.` : 'Tippe bei einem Vertrag auf „Kann weg“, dann siehst du hier die Ersparnis.'}</p></section>
-      ${fristenKarte()}
-      <section class="karte"><h2>Teurer geworden</h2>${T.length ? `<ul class="liste">${T.map(vertragZeile).join('')}</ul>` : '<p>Kein laufender Vertrag ist dieses Jahr teurer geworden.</p>'}</section>
-      <section class="karte"><h2>Rücklage</h2><p>Leg ${eur(r)} im Monat zurück. Dann sind alle Beiträge gedeckt, die nur alle paar Monate kommen.</p></section></div></div>`;
+      ${fristenKarte()}</div></div>`;
   },
   versicherungen() {
-    const istV = (v) => ['Autoversicherung', 'Versicherungen'].includes(v.kat), A = aktive().filter(istV), aus = W.V.filter((v) => !v.aktiv && istV(v)), s = vertragsSumme(A);
+    const istV = (v) => v.kat === 'Versicherungen', A = aktive().filter(istV), aus = W.V.filter((v) => !v.aktiv && istV(v)), s = vertragsSumme(A);
     return `<div class="titel"><h1>Versicherungen</h1><p>Alle Verträge, die als Versicherung erkannt sind.</p></div>
     <div class="spalten"><div class="breit"><section class="karte"><h2>Deine Versicherungen</h2>${A.length + aus.length ? `<ul class="liste">${[...A, ...aus].map(vertragZeile).join('')}</ul>` : '<p>Noch keine erkannt. Trag sie auf der Seite Verträge ein.</p><button class="knopf" data-tu="seite" data-w="vertraege">Zu den Verträgen</button>'}</section></div>
     <div class="schmal zuerst"><section class="karte"><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', s)}</span><p>im Monat umgerechnet, ${eur(summe(A, (v) => v.betrag * v.proJahr))} im Jahr</p></div></section>${fristenKarte(A)}</div></div>`;
@@ -1251,9 +1435,9 @@ Object.assign(SEITE, {
     return `<div class="titel"><h1>Arbeit</h1><p>Dein Gehalt, so wie es auf dem Konto ankommt.</p></div>
     <div class="spalten"><div class="breit"><section class="karte"><h2>Nettogehalt ${zeitraum(je)}</h2>${max ? `<p class="leise">Die gestrichelte Linie ist dein Durchschnitt.</p><div class="schnitt" style="--h:${px(d)}px"><div class="saeulen" role="img" aria-label="Nettogehalt je Monat, Werte in der Tabelle darunter">${je.map((m) => `<div title="${monatName(m.ym)}: ${m.cent ? eur(m.cent) : 'noch offen'}"><span>${m.cent ? `<i style="--h:${px(m.cent)}px;--f:var(--${m === top ? 'gold' : 'grau'})"></i>` : '<i class="leer"></i>'}</span>${kurz(m.ym)}</div>`).join('')}</div><b></b></div>
       <details><summary>Als Tabelle</summary><table><thead><tr><th>Monat</th><th>Netto</th></tr></thead><tbody>${je.map((m) => `<tr><td>${monatName(m.ym)}</td><td>${m.cent ? eur(m.cent) : 'noch offen'}</td></tr>`).join('')}</tbody></table></details>` : '<p>Noch kein Gehalt erkannt.</p>'}</section></div>
+    <div class="neben"><section class="karte"><h2>Brutto und Netto</h2><label class="feld"><span>Bruttogehalt im Monat</span><input id="brutto" data-r="brutto" inputmode="decimal" value="${feldEuro(S.brutto)}" placeholder="0,00" autocomplete="off"></label><p class="rottext" id="r-fehler" hidden>Bitte nur Beträge wie 3200 oder 3.200,50.</p><div class="frage" id="b-ergebnis">${bruttoErgebnis()}</div></section>
+      <section class="karte"><h2>eBay</h2><ul class="liste"><li><div class="zeile"><span>Auszahlungen</span><span class="rechts zahl">${eur(ein)}</span></div></li><li><div class="zeile"><span>Gebühren und Kosten</span><span class="rechts zahl">${eur(aus)}</span></div></li><li><div class="zeile"><strong>Ergebnis</strong><span class="rechts zahl ${ein < aus ? 'rottext' : ''}">${eur(ein - aus)}</span></div></li></ul><p class="leise">Letzte 12 Monate. Nur was als Verkäufe und Geschäft zugeordnet ist. Wareneinkauf unter anderen Kategorien fehlt hier.</p></section></div>
     <div class="schmal zuerst"><section class="karte"><div><p>Netto im Durchschnitt</p><strong class="gross mittel zahl" id="gross">${zaehlt('gross', d)}</strong></div><ul class="liste"><li><div class="zeile"><span>Dieses Jahr bisher</span><span class="rechts zahl">${eur(ges)}</span></div></li>${top ? `<li><div class="zeile"><span>Bester Monat, ${datum(top.ym + '-01', { month: 'long' })}</span><span class="rechts zahl">${eur(max)}</span></div></li>` : ''}</ul></section>
-      <section class="karte"><h2>Brutto und Netto</h2><label class="feld"><span>Bruttogehalt im Monat</span><input id="brutto" data-r="brutto" inputmode="decimal" value="${feldEuro(S.brutto)}" placeholder="0,00" autocomplete="off"></label><p class="rottext" id="r-fehler" hidden>Bitte nur Beträge wie 3200 oder 3.200,50.</p><div class="frage" id="b-ergebnis">${bruttoErgebnis()}</div></section>
-      <section class="karte"><h2>eBay</h2><ul class="liste"><li><div class="zeile"><span>Auszahlungen</span><span class="rechts zahl">${eur(ein)}</span></div></li><li><div class="zeile"><span>Gebühren und Kosten</span><span class="rechts zahl">${eur(aus)}</span></div></li><li><div class="zeile"><strong>Ergebnis</strong><span class="rechts zahl ${ein < aus ? 'rottext' : ''}">${eur(ein - aus)}</span></div></li></ul><p class="leise">Letzte 12 Monate. Nur was als Verkäufe und Geschäft zugeordnet ist. Wareneinkauf unter anderen Kategorien fehlt hier.</p></section>
       <section class="karte"><h2>Lohnabrechnungen</h2><p>Grundlohn, Zuschläge und Sonderzahlungen stehen hier, sobald die App deine Abrechnungen lesen kann. Das kommt als Nächstes.</p></section></div></div>`;
   },
   rechner() {
@@ -1270,8 +1454,9 @@ Object.assign(SEITE, {
       ${MOTIV[D.stil] ? '' : einst('Goldene Zweige', 'In den Ecken des Bildschirms', seg('zweige', [['aus', 'Keine'], ['wenig', 'Wenig'], ['mehr', 'Mehr']]))}
       ${einst('Schriftgröße', '', seg('schrift', [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']]))}
       ${einst('Kontrast', 'Stärker macht kleine Texte und Linien heller', seg('kontrast', [['normal', 'Normal'], ['stark', 'Stärker']]))}</div></section>
-      <section class="karte"><h2>Planen und sparen</h2><ul class="liste seitenliste">${[['rechner', 'Zum Beispiel für eine neue Wohnung'], ['sparen', 'Welche Verträge weg können']].map(([k, t]) => `<li><button class="zeile" data-tu="seite" data-w="${k}">${bild(k)}<span class="mitte"><strong>${SEITEN[k][0]}</strong><small>${t}</small></span></button></li>`).join('')}</ul></section>
-      <section class="karte"><h2>Leiste</h2><p>Die ersten vier Seiten stehen in der Leiste, der Rest unter „Mehr“.</p><ul class="liste reihe">${R.map((k, i) => `<li data-flip="s:${k}"><div class="zeile"><span class="mitte"><strong>${SEITEN[k][0]}</strong><small>${i < 4 ? 'in der Leiste' : 'unter „Mehr“'}</small></span><span class="pfeile">${[[-1, 'nach oben', 'M4 12l6-6 6 6'], [1, 'nach unten', 'M4 8l6 6 6-6']].map(([n, t, p]) => `<button class="pfeil" id="s-${k}${n}" data-tu="schiebe" data-k="${k}" data-w="${n}" ${R[i + n] ? '' : 'disabled'} aria-label="${SEITEN[k][0]} ${t}"><svg viewBox="0 0 20 20"><path d="${p}"/></svg></button>`).join('')}</span></div></li>`).join('')}</ul></section></div>
+      </div>
+    <div class="neben"><section class="karte"><h2>Planen und sparen</h2><ul class="liste seitenliste">${[['rechner', 'Zum Beispiel für eine neue Wohnung'], ['sparen', 'Welche Verträge weg können']].map(([k, t]) => `<li><button class="zeile" data-tu="seite" data-w="${k}">${bild(k)}<span class="mitte"><strong>${SEITEN[k][0]}</strong><small>${t}</small></span></button></li>`).join('')}</ul></section>
+      <section class="karte"><h2>Leiste</h2><p>Die ersten ${leiste()} Seiten stehen in der Leiste, der Rest unter „Mehr“.</p><ul class="liste reihe">${R.map((k, i) => `<li data-flip="s:${k}"><div class="zeile"><span class="mitte"><strong>${SEITEN[k][0]}</strong><small>${i < leiste() ? 'in der Leiste' : 'unter „Mehr“'}</small></span><span class="pfeile">${[[-1, 'nach oben', 'M4 12l6-6 6 6'], [1, 'nach unten', 'M4 8l6 6 6-6']].map(([n, t, p]) => `<button class="pfeil" id="s-${k}${n}" data-tu="schiebe" data-k="${k}" data-w="${n}" ${R[i + n] ? '' : 'disabled'} aria-label="${SEITEN[k][0]} ${t}"><svg viewBox="0 0 20 20"><path d="${p}"/></svg></button>`).join('')}</span></div></li>`).join('')}</ul></section></div>
     <div class="schmal"><section class="karte"><h2>Öffnen und Bedienen</h2><div class="einst">
       ${einst('Spruch beim Öffnen', 'Jedes Mal ein anderer', seg('spruch', [['laden', 'Nur beim Laden'], ['immer', 'Immer kurz']]))}
       ${APP ? einst('Sofort öffnen', 'Merkt deine letzten Zahlen auf diesem Gerät. „Aus“ löscht sie hier sofort.', seg('merken', [[S.design.merken === 'frage' ? 'frage' : 'nein', 'Aus'], ['ja', 'An']])) : ''}
@@ -1280,7 +1465,7 @@ Object.assign(SEITE, {
       <section class="karte"><h2>Zuordnung</h2><div class="einst"><div><button class="schalter" role="switch" id="gemini" aria-checked="${S.geminiAn}" data-tu="gemini"><span><strong>Gemini fragen</strong><span class="leise">Bei Namen, die die App nicht kennt</span></span><i></i></button></div><div><button class="knopf" data-tu="seite" data-w="zuordnung">Regeln und Händler</button></div></div></section>
       <section class="karte"><h2>Warnungen</h2><div class="einst">${an('warn', 'Kündigungsfrist', 'Hinweis auf der Übersicht')}${D.warn ? einst('Wie lange vorher', '', seg('tage', [[14, '14 Tage'], [30, '30 Tage'], [60, '60 Tage']])) : ''}</div></section>
       ${APP ? APP.einstellungen() : `<section class="karte"><h2>Bank und E-Mail</h2><p class="leise">Deine Auswahl wird gemerkt, wirkt aber erst in der echten App.</p><div class="einst">${einst('Kontoauszug holen', '', seg('takt', [[4, '4 Std.'], [8, '8 Std.'], [12, '12 Std.'], [24, 'täglich']]))}${an('bericht', 'Monatsbericht', 'Am Monatsanfang per E-Mail')}</div></section>`}
-      <section class="karte"><h2>Zurücksetzen</h2><p>${APP ? 'Löscht deine Regeln, Korrekturen und das Aussehen. Verträge, geplante Ausgaben und der Rechner bleiben.' : 'Löscht alle Einstellungen, Regeln und Einträge dieser Vorschau.'}</p><button class="knopf" data-tu="allesneu">${APP ? 'Zurücksetzen' : 'Vorschau zurücksetzen'}</button></section></div></div>`;
+      <section class="karte"><h2>Zurücksetzen</h2><p>${APP ? 'Löscht deine Regeln, Korrekturen und das Aussehen. Verträge, Zakat, geplante Ausgaben und der Rechner bleiben.' : 'Löscht alle Einstellungen, Regeln und Einträge dieser Vorschau.'}</p><button class="knopf" data-tu="allesneu">${APP ? 'Zurücksetzen' : 'Vorschau zurücksetzen'}</button></section></div></div>`;
   }
 });
 function vertragZeile(v) {
@@ -1288,25 +1473,26 @@ function vertragZeile(v) {
   return `<li data-flip="v:${h(v.key)}"><button class="zeile ${v.aktiv ? '' : 'aus'}" data-tu="vertrag" data-w="${h(v.key)}"><span class="mitte"><strong>${h(v.name)}</strong><small>${info}</small></span><span class="rechts zahl">${eur(v.betrag)}<small class="${v.teurer?.um > 0 && v.aktiv ? 'plus' : ''}">${v.teurer && v.aktiv ? `${eur(Math.abs(v.teurer.um))} ${v.teurer.um > 0 ? 'teurer' : 'günstiger'} seit ${monatName(v.teurer.seit.slice(0, 7), false)}` : v.von === 'du' ? 'von dir' : ''}</small></span></button></li>`;
 }
 function treffer() {
-  const q = norm(Z.suche).trim(), L = BUCHUNGEN.filter((b) => { const o = ordne(b, S); return (q || b.d.startsWith(Z.monat)) && (!Z.kat || o.kat === Z.kat) && (!q || (norm(b.name) + norm(b.zweck) + norm(o.name) + norm(o.kat)).includes(q)); });
+  const q = norm(Z.suche).trim(), L = BUCHUNGEN.filter((b) => { const o = ordne(b, S); return (q || b.d.startsWith(Z.monat)) && (!Z.kat || o.kat === Z.kat) && (!q || (norm(b.name) + norm(b.zweck) + norm(o.name) + norm(nenne(o))).includes(q)); });
   if (!L.length) return `<p>Nichts gefunden${Z.suche ? ' für „' + h(Z.suche) + '“' : ''}.</p><button class="knopf blank" data-tu="leeren">Filter zurücksetzen</button>`;
   let tagDavor = '', aus = q ? `<p class="leise">${zahl(L.length, 'Treffer', 'Treffer')} in allen Monaten</p>` : '';
   const viele = 80 * (Z.stapel || 1), zeigen = L.slice(0, viele);
-  zeigen.forEach((b) => { if (b.d !== tagDavor) { aus += (tagDavor ? '</ul>' : '') + `<h3 class="tag">${datum(b.d, { weekday: 'long', day: 'numeric', month: 'long' })}</h3><ul class="liste">`; tagDavor = b.d; } aus += buchungZeile(b); });
-  return aus + '</ul>' + (L.length > viele ? `<button class="knopf" data-tu="mehrzeilen">Weitere zeigen (${L.length - viele})</button>` : '');
+  zeigen.forEach((b) => { if (b.d !== tagDavor) { aus += (tagDavor ? '</ul></div>' : '<div class="tagraster">') + `<div><h3 class="tag">${datum(b.d, { weekday: 'long', day: 'numeric', month: 'long' })}</h3><ul class="liste">`; tagDavor = b.d; } aus += buchungZeile(b); });
+  return aus + '</ul></div></div>' + (L.length > viele ? `<button class="knopf" data-tu="mehrzeilen">Weitere zeigen (${L.length - viele})</button>` : '');
 }
-function probe() { if (!Z.probe.trim()) return 'Schreib oben einen Text rein.'; const o = ordne({ id: '', name: Z.probe, zweck: '', cent: -1, d: STAND }, S); return o.kat === OFFEN ? `<strong style="color:var(--text)">Kein bekannter Händler.</strong> Hier würde die App ${S.geminiAn ? 'Gemini fragen' : 'dich fragen'}.` : `<strong class="plus">${h(o.kat)}</strong>, erkannt als ${h(o.name)}`; }
+function probe() { if (!Z.probe.trim()) return 'Schreib oben einen Text rein.'; const o = ordne({ id: '', name: Z.probe, zweck: '', cent: -1, d: STAND }, S); return o.kat === OFFEN ? `<strong style="color:var(--text)">Kein bekannter Händler.</strong> Hier würde die App ${S.geminiAn ? 'Gemini fragen' : 'dich fragen'}.` : `<strong class="plus">${h(nenne(o))}</strong>, erkannt als ${h(o.name)}`; }
 
 /* ---------- Blätter ---------- */
 const kopf = (titel, unter = '') => `<header><h2 id="blatt-titel">${h(titel)}</h2><button class="zu" data-tu="zu" aria-label="Schließen"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button>${unter}</header>`;
-const wahlKat = (akt, liste = AUSGABEN) => liste.map((k) => `<option ${k === akt ? 'selected' : ''}>${k}</option>`).join('');
+const wahlKat = (akt, liste = AUSGABEN) => pfade(S, liste).map((k) => `<option value="${h(k)}" ${k === akt ? 'selected' : ''}>${h(katText(k))}</option>`).join('');
 const blatt = (html) => { const d = $('#blatt'), M = d.open && merke(d); d.innerHTML = `<div class="blatt">${html}</div>`; if (M) bewege(d, M); else { d.showModal(); d.scrollTop = 0; } };
-function blattBuchung(id) {
-  const b = BUCHUNGEN.find((x) => x.id === id), o = ordne(b, S), n = W.anzahl[o.key], v = W.V.find((x) => x.key === o.key); Z.blatt = id; Z.umfang = S.einzeln[id] ? 'eine' : n > 1 ? Z.umfang : 'alle';
+function blattBuchung(id, offen) {
+  const b = BUCHUNGEN.find((x) => x.id === id), o = ordne(b, S), n = W.anzahl[o.key], v = W.V.find((x) => x.key === o.key); Z.blatt = id; Z.umfang = S.einzeln[id] && !offen ? 'eine' : n > 1 ? Z.umfang : 'alle'; const haupt = offen || o.kat, U = pfade(S, [haupt]).slice(1);
   const warum = { liste: 'Am Händlernamen erkannt', gemini: `Von Gemini zugeordnet, zu ${o.p} % sicher`, du: 'Von dir festgelegt', offen: 'Noch nicht erkannt' }[o.quelle], liste = b.cent > 0 ? [...EINNAHMEN, NEUTRAL, ...AUSGABEN] : [...AUSGABEN, NEUTRAL];
   blatt(kopf(o.name, `<p class="zahl">${eur(b.cent)} am ${datum(b.d)}</p>`) + `<div class="frage"><p class="roh">${h([b.name, b.zweck].filter(Boolean).join(', '))}</p><p class="leise">${warum}</p></div>
   ${n > 1 ? `<fieldset><legend>Änderung gilt für</legend><div class="wahl"><button data-tu="umfang" data-w="alle" aria-pressed="${Z.umfang === 'alle'}">Alle von ${h(o.name)} (${n})</button><button data-tu="umfang" data-w="eine" aria-pressed="${Z.umfang === 'eine'}">Nur diese eine</button></div></fieldset>` : ''}
-  <fieldset><legend>Kategorie</legend><div class="chips">${liste.map((k) => `<button class="chip" data-tu="setze" data-b="${id}" data-w="${k}" aria-pressed="${k === o.kat}">${k}</button>`).join('')}</div></fieldset>
+  <fieldset><legend>Kategorie</legend><div class="chips">${liste.map((k) => `<button class="chip" id="hk-${norm(k).trim().replace(/ /g, '-')}" data-tu="${pfade(S, [k])[1] && k !== haupt ? 'hauptkat' : 'setze'}" data-b="${id}" data-w="${k}" aria-pressed="${k === haupt}">${k}</button>`).join('')}</div></fieldset>
+  ${haupt === OFFEN ? '' : `<fieldset id="genauer"><legend>Genauer, freiwillig</legend><div class="chips">${U.length ? `<button class="chip" data-tu="setze" data-b="${id}" data-w="${haupt}" aria-pressed="${haupt === voll(o)}">Nur ${haupt}</button>` : ''}${U.map((k) => `<button class="chip" data-tu="setze" data-b="${id}" data-w="${h(k)}" aria-pressed="${k === voll(o)}">${h(teile(k).unter)}</button>`).join('')}<button class="chip" data-tu="unterneu" data-w="${haupt}" data-b="${id}">Eigene anlegen</button></div></fieldset>`}
   ${b.cent < 0 && o.kat !== NEUTRAL ? v ? `<button class="knopf" data-tu="vertrag" data-w="${h(o.key)}">Vertrag öffnen (${TAKT[v.proJahr]})</button>` : `<button class="knopf" data-tu="alsvertrag" data-w="${h(o.key)}">Das ist ein Vertrag</button>` : ''}`);
 }
 function blattVertrag(key, vorKat = 'Abos', titel = 'Vertrag hinzufügen') {
@@ -1316,15 +1502,129 @@ function blattVertrag(key, vorKat = 'Abos', titel = 'Vertrag hinzufügen') {
   <label class="feld"><span>${neu ? 'Firma oder Name, am besten wie auf dem Kontoauszug' : 'Name'}</span><input name="name" value="${h(x.name)}" autocomplete="off" ${neu ? 'autofocus' : ''}><span class="fehler" hidden></span></label>
   <div class="zwei"><label class="feld"><span>Betrag in Euro</span><input name="betrag" inputmode="decimal" value="${x.betrag === null ? '' : (x.betrag / 100).toFixed(2).replace('.', ',')}" autocomplete="off"><span class="fehler" hidden></span></label>
   <label class="feld"><span>Abbuchung</span><select name="proJahr">${[12, 4, 2, 1].map((t) => `<option value="${t}" ${t === x.proJahr ? 'selected' : ''}>${TAKT[t]}</option>`).join('')}</select></label></div>
-  <label class="feld"><span>Kategorie</span><select name="kat">${wahlKat(x.kat)}</select>${neu ? `<span class="leise" id="schon">${schonDa(x.kat)}</span>` : ''}</label>
+  <label class="feld"><span>Kategorie</span><select name="kat">${wahlKat(v ? voll(v) : x.kat)}</select>${neu ? `<span class="leise" id="schon">${schonDa(x.kat)}</span>` : ''}</label>
   <label class="feld"><span>Kündigen möglich bis (freiwillig)</span><input type="date" name="bis" value="${h(v?.bis || '')}"></label>
   ${neu ? `<label class="feld"><span>Nächste Abbuchung</span><input type="date" name="naechste" value="${x.naechste}"><span class="fehler" hidden></span></label><p class="leise">Kommt später eine Abbuchung mit diesem Namen, gehört sie automatisch dazu.</p>` : `<button type="button" class="schalter" role="switch" aria-checked="${v.weg}" data-tu="schalter" id="weg"><span>Gekündigt</span><i></i></button>`}
   <button class="knopf haupt">${neu ? 'Hinzufügen' : 'Speichern'}</button>${neu ? '' : `<button type="button" class="knopf" data-tu="keinvertrag" data-w="${h(key)}">${v.anzahl ? 'Das ist kein Vertrag' : 'Vertrag löschen'}</button>`}</form>`);
 }
 const blattRegel = () => blatt(kopf('Eigene Regel') + `<form id="rform" class="blatt" novalidate><label class="feld"><span>Wenn im Buchungstext steht</span><input name="wort" autocomplete="off" autofocus><span class="fehler" hidden></span></label><label class="feld"><span>Dann ist es</span><select name="kat">${wahlKat('', [...AUSGABEN, ...EINNAHMEN, NEUTRAL])}</select></label><p class="leise">Gilt für alte und neue Buchungen. Es zählen nur ganze Wörter.</p><button class="knopf haupt">Regel speichern</button></form>`);
 
+const blattUnter = (kat, id = '') => blatt(kopf('Neue Unterkategorie') + `<form id="uform" class="blatt" novalidate><input type="hidden" name="buchung" value="${h(id)}"><label class="feld"><span>Gehört zu</span><select name="kat">${KATEGORIEN.map((k) => `<option ${k === kat ? 'selected' : ''}>${k}</option>`).join('')}</select></label><label class="feld"><span>Name</span><input name="name" maxlength="24" autocomplete="off" autofocus><span class="fehler" hidden></span></label><button class="knopf haupt">${id ? 'Anlegen und zuordnen' : 'Anlegen'}</button></form>`);
 const blattGeplant = () => blatt(kopf('Ausgabe planen') + `<form id="gform" class="blatt" novalidate><label class="feld"><span>Wofür</span><input name="text" maxlength="60" autocomplete="off" autofocus><span class="fehler" hidden></span></label><div class="zwei"><label class="feld"><span>Betrag in Euro</span><input name="betrag" inputmode="decimal" autocomplete="off"><span class="fehler" hidden></span></label><label class="feld"><span>Wann</span><input type="date" name="d" value="${plusMonate(STAND, 1)}"><span class="fehler" hidden></span></label></div><button class="knopf haupt">Einplanen</button></form>`);
-const blattMehr = () => blatt(kopf('Alle Seiten') + `<ul class="liste seitenliste">${reihe().slice(4).map((k) => `<li><button class="zeile" data-tu="seite" data-w="${k}">${bild(k)}<strong>${SEITEN[k][0]}</strong>${k === 'buchungen' && W.offen.length ? `<span class="plus">${W.offen.length} unsicher</span>` : ''}</button></li>`).join('')}</ul>`);
+const blattMehr = () => blatt(kopf('Alle Seiten') + `<ul class="liste seitenliste">${reihe().slice(leiste()).map((k) => `<li><button class="zeile" data-tu="seite" data-w="${k}">${bild(k)}<strong>${SEITEN[k][0]}</strong>${k === 'buchungen' && W.offen.length ? `<span class="plus">${W.offen.length} unsicher</span>` : ''}</button></li>`).join('')}</ul>`);
+
+/* ---------- Zakat. Gerechnet wird in zakat.js, hier steht nur die Anzeige ---------- */
+const metall = (art) => art === 'gold' || art === 'silber', gramm = (w) => (w / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' g', langesDatum = (d) => datum(d, { day: 'numeric', month: 'long', year: 'numeric' });
+const FRAGEN = { bargeld: 'Hast du Bargeld zu Hause?', spar: 'Hast du ein Sparkonto?', geld: 'Hast du noch anderes Geld, zum Beispiel bei PayPal oder eBay?', gold: 'Hast du Gold?', silber: 'Hast du Silber?', ware: 'Hast du Ware, die du verkaufen willst?', verliehen: 'Schuldet dir jemand Geld, der es zurückzahlen kann?', schuld: 'Hast du Schulden?' };
+const FEIN = { gold: [[1000, '24 Karat, Barren (999)'], [917, '22 Karat (916)'], [875, '21 Karat (875)'], [750, '18 Karat (750)'], [585, '14 Karat (585)'], [333, '8 Karat (333)']], silber: [[1000, 'Feinsilber (999)'], [925, 'Sterling (925)'], [835, '835er'], [800, '800er']] };
+const zakatWeg = () => { const { start, ende } = W.Zk; return start ? Math.min(1, (tag(STAND) - tag(start)) / (tag(ende) - tag(start))) : 0; };
+const postenWert = (p, d = STAND) => { const P = W.Zk.preis; return metall(p.art) ? P ? Math.round(feinGramm(p, d) * (p.art === 'gold' ? P.g : P.s)) : 0 : wertAm(p, d) + (p.art === 'spar' && p.id === S.zakat.posten.find((x) => x.art === 'spar').id ? W.Zk.heute?.unterwegs || 0 : 0); };
+function zakatHinweis() {
+  const R = W.Zk, n = R.start ? tageBis(R.ende) : 99; if (!(R.offen > 0) && !(n <= 30 && R.bleibt > 0)) return '';
+  return `<section class="karte hinweis" data-flip="zakat"><header><h2>${R.offen > 0 ? `Zakat ist fällig: ${eur(R.offen)}` : `Zakat in ${zahl(n, 'Tag', 'Tagen')}: ${eur(R.bleibt)}`}</h2><button class="knopf blank" data-tu="seite" data-w="zakat">Ansehen</button></header></section>`;
+}
+function zakatKopf() {
+  const R = W.Zk, H = R.heute, zeile = (t, w, key, f) => `<li>${f ? `<i style="--f:${f}"></i>` : ''}<span>${t}</span><span class="zahl ${w < 0 ? 'rottext' : ''}">${typeof w === 'string' ? w : zaehlt(key, w)}</span></li>`;
+  if (R.fehlt === 'werte') return `<section class="karte haupt-zahl"><div><h2>Zuerst dein Kontostand</h2><p>Schau in deine Bank-App und trag ein, was heute drauf ist. Danach rechnet die App jeden Tag selbst weiter.</p></div><div class="chips"><button class="knopf haupt" data-tu="zkonto">Kontostand eintragen</button></div></section>`;
+  if (R.fehlt) return `<section class="karte haupt-zahl"><div><h2>Der Goldpreis fehlt noch</h2><p>Ohne ihn lässt sich der Nisab nicht berechnen. Die App holt ihn, sobald du online bist. Du kannst ihn auch selbst eintragen.</p></div><div class="chips"><button class="knopf haupt" data-tu="zpreis">Preis eintragen</button></div></section>`;
+  const F = R.faellig.at(-1), offen = R.offen > 0, fehlt = Math.max(1, H.nisab - H.rein), p = offen ? summe(R.faellig, (f) => f.gezahlt) / summe(R.faellig, (f) => f.cent) : R.start ? zakatWeg() : Math.max(0, H.q), spaeter = summe(R.faellig, (f) => f.spaeter);
+  const titel = offen ? 'Jetzt zu zahlen' : R.start ? `Zakat am ${langesDatum(R.ende)}` : 'Zurzeit keine Zakat', text = offen ? `Dein Mondjahr war am ${langesDatum(F.d)} voll, das war der ${hijriText(F.d)}. Zahl sofort, wenn du kannst.` : R.start ? `Das ist der ${hijriText(R.ende)}. Der Betrag gilt, wenn dein Vermögen bis dahin so bleibt wie heute, und ändert sich mit.` : `Bis zum Nisab fehlen dir ${eur(fehlt)}. Sobald du ihn erreichst, beginnt ein neues Mondjahr.`;
+  const ab = R.faellig[0]?.von || R.start, unklar = ab && !S.zakat.start && R.tage[0].d === ab;
+  return `<section class="karte haupt-zahl"><div><p class="was">${R.start || offen ? '<i></i>' : ''}<span>${titel}</span></p><strong class="gross zahl" id="gross">${zaehlt('gross', offen ? R.offen : R.start ? R.bleibt : 0)}</strong></div>
+    <div class="anteil" role="img" aria-label="${Math.round(p * 100)} Prozent"><i data-g="flexGrow|z-a" style="--f:var(--gold);flex:${Math.max(p, .002)}"></i><i data-g="flexGrow|z-b" style="--f:var(--grau);flex:${Math.max(1 - p, .002)}"></i></div>
+    <ul class="posten">${zeile('Dein Vermögen heute', H.rein, 'z-rein')}${zeile('Nisab heute', H.nisab, 'z-nisab')}${R.start ? zeile('Jahr läuft seit', langesDatum(R.start)) : zeile('Vom Nisab erreicht', Math.floor(Math.max(0, H.q) * 100) + ' %')}</ul>
+    <p>${text}</p>${R.voraus > 0 && R.start ? `<p>${eur(R.voraus)} hast du schon im Voraus gezahlt, das ist abgezogen.</p>` : ''}${spaeter > 0 ? `<p>Für dein verliehenes Geld kommen ${eur(spaeter)} dazu, sobald du es zurückhast.</p>` : ''}
+    ${unklar ? `<div class="frage"><p class="plus">Die App sieht dein Konto erst ab dem ${langesDatum(ab)}. Warst du schon vorher über dem Nisab, ist deine Zakat früher fällig. Trag dann den Beginn ein.</p></div>` : ''}<div class="chips">${offen ? `<button class="knopf haupt" data-tu="zzahlung">Zahlung eintragen</button>` : ''}${ab || S.zakat.start ? `<button class="knopf" data-tu="zstart">${S.zakat.start ? 'Beginn ändern' : 'Beginn eintragen'}</button>` : ''}</div></section>`;
+}
+// Vermögen Tag für Tag, höchstens ein Mondjahr. Unter dem Nisab wird die Linie rot.
+const ZPUNKTE = 120;
+function zakatKurve() {
+  const T = W.ZT = W.Zk.tage.slice(-355), n = T.length - 1; if (n < 1) return '<p>Morgen siehst du hier die erste Linie.</p>';
+  const stufe = nett(Math.max(...T.map((t) => Math.max(t.rein, t.nisab)))), y = (c) => 100 - Math.max(0, c) / (2 * stufe) * 100, x = (i) => i / n * 100, an = Array.from({ length: ZPUNKTE }, (_, i) => Math.round(i / (ZPUNKTE - 1) * n)), weg = (f) => 'M' + an.map((i) => x(i).toFixed(2) + ' ' + y(T[i][f]).toFixed(2)).join('L');
+  W.ZK = { x, y }; const rein = weg('rein'), nis = weg('nisab'), stellen = [0, 1, 2, 3].map((k) => Math.round(n * (k + .5) / 4));
+  return `<div id="lies-ztag">${liesZakat(n)}</div><div class="kurve" id="zkurve">${[2, 1, 0].map((k) => `<div class="y" style="top:${100 - k * 50}%"><span class="zahl">${zaehlt('zy' + k, k * stufe, 'r')}</span></div>`).join('')}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="zu-wenig"><path d="${nis}L100 101L0 101Z"/></clipPath></defs><path class="zp" d="${rein}" stroke="var(--gold)" style="stroke-width:3"/><path class="zp" clip-path="url(#zu-wenig)" d="${rein}" stroke="var(--rot)" style="stroke-width:3"/><path d="${nis}" stroke="var(--vergleich)" stroke-dasharray="4 4"/></svg>
+    ${stellen.map((i) => `<span class="x" style="left:${x(i)}%">${datum(T[i].d, { month: 'short' }).replace('.', '')}</span>`).join('')}<div id="zmarke">${zakatMarke(n)}</div><input type="range" id="ztag" min="0" max="${n}" value="${n}" aria-label="Tag" aria-valuetext="${zakatTagText(n)}"></div>`;
+}
+const zakatTagText = (i) => { const t = W.ZT[i]; return `${langesDatum(t.d)}: Vermögen ${eur(t.rein)}, Nisab ${eur(t.nisab)}`; };
+const liesZakat = (i) => { const t = W.ZT[i], z = (n, c, f, k) => `<li><i class="strich" style="--f:${f}"></i><span>${n}</span><span class="zahl">${zaehlt(k, c)}</span></li>`; return `<p class="leise">${langesDatum(t.d)}</p><ul class="lies">${z(t.q < 1 ? 'Vermögen, unter dem Nisab' : 'Vermögen', t.rein, t.q < 1 ? 'var(--rot)' : 'var(--gold)', 'zl-r')}${z('Nisab', t.nisab, 'var(--vergleich)', 'zl-n')}</ul>`; };
+const zakatMarke = (i) => { const t = W.ZT[i], { x, y } = W.ZK; return `<div class="faden" style="left:${x(i)}%"></div><i class="punkt" style="left:${x(i)}%;top:${y(t.rein)}%;${t.q < 1 ? 'background:var(--rot);' : ''}--p:${(1 - y(t.rein) / 100).toFixed(3)}"><b class="z"></b></i>`; };
+function zeigeZakatTag(i) { $('#ztag').value = i; $('#ztag').setAttribute('aria-valuetext', zakatTagText(i)); $('#lies-ztag').innerHTML = liesZakat(i); $('#zmarke').innerHTML = zakatMarke(i); }
+// Neue Werte: die Linie gleitet von ihrer alten Lage in die neue
+function zakatGleite(alt) { const P = document.querySelectorAll('.zp'); if (!alt || !P[0] || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const ziel = P[0].getAttribute('d'); if (ziel !== alt) P.forEach((p) => p.animate([{ d: `path("${alt}")` }, { d: `path("${ziel}")` }], { duration: 600, easing: 'cubic-bezier(.2, .8, .2, 1)' })); }
+
+// Gegeben je Monat. Weniger als im Monat davor: rot und ernst. Der laufende Monat wird erst bewertet, wenn er vorbei ist.
+function gabenKarte() {
+  const Q = W.Zk.zahlungen, monate = Array.from({ length: 12 }, (_, i) => plusMonate(STAND.slice(0, 7) + '-01', i - 11).slice(0, 7)), M = gabenJeMonat(Q, monate, STAND), max = Math.max(1, ...M.map((m) => m.cent)), px = (c) => Math.round(c / max * 144);
+  if (!M.some((m) => m.cent)) return '<section class="karte" data-flip="gaben"><h2>Was du gegeben hast</h2><p>In den letzten 12 Monaten ist noch keine Zakat und keine Spende eingetragen. Spenden vom Konto erkennt die App selbst, bar Gegebenes trägst du ein.</p><button class="knopf" data-tu="zzahlung">Zahlung eintragen</button></section>';
+  const a = M.find((m) => m.ym === Z.gabe) || M.filter((m) => !m.laeuft).at(-1), i = M.indexOf(a), faellt = (m) => m.mehr < 0 && !m.laeuft, vor = i && datum(M[i - 1].ym + '-01', { month: 'long' }), pfeilchen = (ab) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${ab ? 'M10 4v12M4 10l6 6 6-6' : 'M10 16V4M4 10l6-6 6 6'}"/></svg>`;
+  const satz = a.laeuft ? 'Der Monat läuft noch.' : !i || (!a.mehr && !a.cent) ? 'Nichts eingetragen.' : a.mehr ? `${pfeilchen(a.mehr < 0)}<span>${a.cent ? `<strong>${zaehlt('g-um', Math.abs(a.mehr))}</strong> ${a.mehr < 0 ? 'weniger' : 'mehr'} als im ${vor}` : `<strong>Nichts gegeben.</strong> Im ${vor} waren es noch ${eur(-a.mehr)}`}</span>` : `Genauso viel wie im ${vor}.`;
+  const teil = (c, f, ym) => c > 0 ? `<i data-g="height|g:${f}${ym}" style="--h:${Math.max(3, px(c))}px;--f:var(--${f})"></i>` : '';
+  return `<section class="karte ${faellt(a) ? 'schlimm' : ''}" data-flip="gaben" id="gaben"><header><h2>Was du gegeben hast</h2><button class="knopf blank" data-tu="zzahlung">Eintragen</button></header><p class="leise">${monatName(a.ym)}</p><p class="urteil">${satz}</p>
+    <ul class="lies"><li><i style="--f:var(--${faellt(a) ? 'rot' : 'gold'})"></i><span>Zakat</span><span class="zahl">${zaehlt('g-z', a.zakat)}</span></li><li><i style="--f:${faellt(a) ? 'var(--rot-dunkel)' : 'var(--grau-hell)'}"></i><span>Spende</span><span class="zahl">${zaehlt('g-s', a.spende)}</span></li></ul>
+    <div class="saeulen gaben" role="group" aria-label="Monat wählen">${M.map((m) => `<button id="g-${m.ym}" class="${faellt(m) ? 'faellt' : ''}" data-tu="gabe" data-w="${m.ym}" aria-pressed="${m === a}" aria-label="${monatName(m.ym)}: Zakat ${eur(m.zakat)}, Spende ${eur(m.spende)}${faellt(m) ? ', weniger als im Monat davor' : ''}"><span>${teil(m.zakat, 'gold', m.ym)}${teil(m.spende, 'grau-hell', m.ym)}${faellt(m) ? `<u style="--h:${m.cent ? Math.max(3, px(m.zakat)) + Math.max(3, px(m.spende)) : 0}px"></u>` : ''}</span>${kurz(m.ym)}</button>`).join('')}</div>
+    ${faellt(a) ? '<div class="mahnung"><p lang="ar" dir="rtl">أَحَبُّ الْأَعْمَالِ إِلَى اللهِ تَعَالَى أَدْوَمُهَا وَإِنْ قَلَّ</p><p>Die liebsten Taten bei Allah sind die beständigsten, auch wenn es wenig ist.</p><p class="leise">Sahih Muslim 783, sinngemäß übersetzt</p></div>' : ''}<p class="leise">Pflicht ist die Zakat einmal im Jahr, Spenden sind freiwillig.</p></section>`;
+}
+const zahlungZeile = (q) => `<li data-flip="q:${h(q.id)}"><button class="zeile" data-tu="zansehen" data-w="${h(q.id)}"><span class="mitte"><strong>${h(q.text || q.art)}</strong><small>${q.art}, ${langesDatum(q.d)}${q.konto ? '' : ', von dir'}${S.zakat.alt.includes(q.id) ? ', für ein früheres Jahr' : ''}</small></span><span class="rechts zahl">${eur(q.cent)}</span></button></li>`;
+SEITE.zakat = () => {
+  const R = W.Zk, Z_ = S.zakat, P = R.preis, Q = R.zahlungen, H = R.heute, fragen = Object.keys(FRAGEN).filter((a) => !Z_.antwort[a] && !Z_.posten.some((p) => p.art === a)), n = Object.keys(FRAGEN).length;
+  const jahre = [...R.faellig.map((f) => ({ d: f.d, t: `${langesDatum(f.von)} bis ${langesDatum(f.d)}`, s: f.gezahlt >= f.cent ? 'bezahlt' : f.gezahlt ? `noch ${eur(f.cent - f.gezahlt)} offen` : 'noch offen', w: eur(f.cent), rot: f.gezahlt < f.cent })), ...R.brueche.map((b) => ({ d: b.d, t: `Unterbrochen am ${langesDatum(b.d)}`, s: 'unter dem Nisab, das Jahr beginnt neu', w: eur(b.rein) }))].sort((a, b) => a.d < b.d ? 1 : -1);
+  const posten = (p) => { const w = postenWert(p); return `<li data-flip="zp:${h(p.id)}"><button class="zeile" data-tu="zposten" data-w="${h(p.id)}"><span class="mitte"><strong>${h(p.name || WERT_ARTEN[p.art])}</strong><small>${p.tragen ? 'zum Tragen, zählt nicht mit' : metall(p.art) ? `${gramm(wertAm(p, STAND))}, ${p.fein}er` : p.art === 'spar' && H?.unterwegs ? 'mit deinen Umbuchungen seitdem' : p.name ? WERT_ARTEN[p.art] : 'von dir eingetragen'}</small></span><span class="rechts zahl ${p.art === 'schuld' ? 'rottext' : ''} ${p.tragen ? 'leise' : ''}">${zaehlt('zp:' + p.id, p.art === 'schuld' ? -w : w)}</span></button></li>`; };
+  return `<div class="titel"><h1>Zakat</h1><p>2,5 % von dem, was ein ganzes Mondjahr über dem Nisab bleibt. Gerechnet nach der hanbalitischen Rechtsschule.</p></div>${zakatKopf()}
+  <div class="spalten"><div class="breit">${R.tage.length ? `<section class="karte"><h2>Dein Vermögen und der Nisab</h2>${zakatKurve()}</section>` : ''}${gabenKarte()}</div>
+  <div class="neben">${jahre.length || R.start ? `<section class="karte"><h2>Deine Zakat-Jahre</h2><ul class="liste ganz">${R.start ? `<li><div class="zeile"><span class="mitte"><strong>Läuft seit ${langesDatum(R.start)}</strong><small>noch ${zahl(tageBis(R.ende), 'Tag', 'Tage')} bis ${langesDatum(R.ende)}</small></span><span class="rechts zahl">${zaehlt('z-wird', R.wird)}</span></div></li>` : ''}${jahre.map((j) => `<li><div class="zeile"><span class="mitte"><strong>${j.t}</strong><small class="${j.rot ? 'rottext' : ''}">${j.s}</small></span><span class="rechts zahl">${j.w}</span></div></li>`).join('')}</ul></section>` : ''}
+    ${Q.length ? `<section class="karte"><header><h2>Zahlungen</h2><button class="knopf blank" data-tu="zzahlung">Eintragen</button></header><ul class="liste">${Q.slice(0, 6 * (Z.gabenviel || 1)).map(zahlungZeile).join('')}</ul>${Q.length > 6 * (Z.gabenviel || 1) ? '<button class="knopf" data-tu="mehrgaben">Weitere zeigen</button>' : ''}</section>` : ''}
+    <section class="karte"><details><summary>So rechnet die App, mit Quellen</summary><ul class="liste">${ZAKAT_REGELN.map(([t, q]) => `<li style="padding:12px 0"><p style="color:var(--text)">${t}</p><p class="leise">${q}</p></li>`).join('')}</ul></details><p class="leise">Die App rechnet nur. Bist du dir unsicher, frag einen Gelehrten, dem du vertraust.</p></section></div>
+  <div class="schmal zuerst">${fragen.length ? `<section class="karte hinweis" data-flip="zfragen"><h2>Fragen an dich</h2><p class="leise">${n - fragen.length} von ${n} beantwortet</p><div class="balken" style="margin:0"><i data-g="width|zf" style="--w:${(n - fragen.length) / n * 100}%"></i></div>${fragen.map((a) => `<div class="frage" data-flip="zf:${a}"><p style="color:var(--text)">${FRAGEN[a]}</p><div class="chips"><button class="chip" id="zj-${a}" data-tu="zja" data-w="${a}">Ja</button><button class="chip" id="zn-${a}" data-tu="znein" data-w="${a}">Nein</button></div></div>`).join('')}</section>` : ''}
+    <section class="karte"><h2>Was du hast</h2><ul class="liste">${Z_.konto ? `<li><button class="zeile" data-tu="zkonto"><span class="mitte"><strong>Konto</strong><small>rechnet mit jeder Buchung weiter</small></span><span class="rechts zahl">${zaehlt('z-konto', H ? H.konto : Z_.konto.cent)}</span></button></li>` : ''}${Z_.posten.map(posten).join('')}${H ? `<li><div class="zeile"><strong>Zusammen</strong><span class="rechts zahl plus">${zaehlt('z-alles', H.rein)}</span></div></li>` : ''}</ul><div class="chips">${Z_.konto ? '' : '<button class="knopf" data-tu="zkonto">Kontostand eintragen</button>'}<button class="knopf" data-tu="zposten">Etwas hinzufügen</button></div></section>
+    ${P ? `<section class="karte"><h2>Preise und Nisab</h2><ul class="liste">${[['1 g Gold', P.g], ['1 g Silber', P.s], [`Nisab Gold, ${NISAB.gold} g`, NISAB.gold * P.g], [`Nisab Silber, ${NISAB.silber} g`, NISAB.silber * P.s]].map(([t, w], i) => `<li><div class="zeile"><span class="mitte"><strong>${t}</strong>${i > 1 && Math.round(w) === Math.round(P.nisab) ? '<small class="plus">gilt, weil niedriger</small>' : ''}</span><span class="rechts zahl">${zaehlt('pr' + i, Math.round(w))}</span></div></li>`).join('')}</ul><p class="leise">${Z_.selbst ? 'Von dir eingetragen.' : Z_.preisTag ? `Stand ${langesDatum(Z_.preisTag)}, kommt einmal am Tag von selbst.` : 'Beispielpreise.'} ${Object.keys(Z_.preise).sort()[0] > (R.tage[0]?.d || '9').slice(0, 7) ? 'Für die Monate davor kennt die App keinen Preis und nimmt den ältesten, den sie hat.' : ''}</p><div class="chips"><button class="knopf" data-tu="zpreis">Selbst eintragen</button>${Z_.selbst ? '<button class="knopf blank" style="margin:0" data-tu="zauto">Wieder automatisch</button>' : ''}</div></section>` : ''}</div></div>`;
+};
+const feld = (name, text, wert = '', mehr = 'inputmode="decimal"') => `<label class="feld"><span>${text}</span><input name="${name}" value="${h(wert)}" autocomplete="off" ${mehr}><span class="fehler" hidden></span></label>`, tagFeld = (text, wert) => feld('d', text, wert, `type="date" max="${STAND}"`);
+const zahlFeld = (c) => (c / 100).toLocaleString('de-DE', { maximumFractionDigits: 2, minimumFractionDigits: c % 100 ? 2 : 0, useGrouping: false });
+const blattKonto = () => blatt(kopf('Kontostand', '<p>Nur das Konto, das mit der App verbunden ist.</p>') + `<form id="zkform" class="blatt" novalidate><div class="zwei">${feld('betrag', 'Betrag in Euro', S.zakat.konto ? zahlFeld(W.Zk.heute?.konto ?? S.zakat.konto.cent) : '')}${tagFeld('Stand vom', STAND)}</div><p class="leise">Einmal reicht. Weicht die App später von deiner Bank ab, trag den Stand neu ein.</p><button class="knopf haupt">Speichern</button></form>`);
+function blattPosten(id, art = 'bargeld', waehlen = true) {
+  const p = S.zakat.posten.find((x) => x.id === id), a = p?.art || art, m = metall(a); Z.posten = p?.id || '';
+  blatt(kopf(p ? p.name || WERT_ARTEN[a] : waehlen ? 'Etwas hinzufügen' : WERT_ARTEN[a]) + `<form id="zpform" class="blatt" novalidate>${!p && waehlen ? `<label class="feld"><span>Was</span><select name="art" id="zart">${Object.entries(WERT_ARTEN).map(([k, t]) => `<option value="${k}" ${k === a ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : `<input type="hidden" name="art" value="${a}">`}
+    ${feld('name', 'Name (freiwillig)', p?.name || '', 'maxlength="40"')}<div class="zwei">${feld('betrag', m ? 'Gewicht in Gramm' : 'Betrag in Euro', p ? zahlFeld(wertAm(p, STAND)) : '')}${tagFeld(p ? 'Gilt ab' : 'Seit wann', STAND)}</div>
+    ${m ? `<label class="feld"><span>Feingehalt</span><select name="fein">${FEIN[a].map(([w, t]) => `<option value="${w}" ${w === p?.fein ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button type="button" class="schalter" role="switch" id="tragen" aria-checked="${!!p?.tragen}" data-tu="schalter"><span><strong>Erlaubter Schmuck zum Tragen</strong><span class="leise">Zählt in der Rechtsschule nicht mit. Ibn Baz und Ibn Uthaymin verlangen auch dafür Zakat. Folgst du ihnen, lass es aus.</span></span><i></i></button>` : ''}
+    <p class="leise">${{ spar: 'Umbuchungen von deinem Konto dorthin zählt die App ab jetzt selbst dazu.', verliehen: 'Zählt zum Nisab. Die Zakat dafür zahlst du, wenn du es zurückhast.', schuld: 'Wird von deinem Vermögen abgezogen.', ware: 'Trag ein, was sie heute beim Verkauf bringen würde.' }[a] || (p ? 'Hast du es nicht mehr, trag 0 ein. Dann bleibt der alte Wert für die Zeit davor.' : 'Ändert es sich, trag später einfach den neuen Wert ein.')}</p><button class="knopf haupt">${p ? 'Speichern' : 'Hinzufügen'}</button>${p ? `<button type="button" class="knopf" data-tu="zpweg" data-w="${h(p.id)}">Falsch eingetragen, löschen</button>` : ''}</form>`);
+}
+const blattZahlung = () => blatt(kopf('Zahlung eintragen', '<p>Was vom Konto abgeht, erkennt die App selbst. Hier trägst du ein, was du bar gegeben hast.</p>') + `<form id="zgform" class="blatt" novalidate><label class="feld"><span>Was war es</span><select name="art"><option>Zakat</option><option>Spende</option></select></label><div class="zwei">${feld('betrag', 'Betrag in Euro')}${tagFeld('Wann', STAND)}</div>${feld('text', 'An wen (freiwillig)', '', 'maxlength="60"')}<button class="knopf haupt">Eintragen</button></form>`);
+function blattAnsehen(id) {
+  const q = W.Zk.zahlungen.find((x) => x.id === id), alt = S.zakat.alt.includes(id);
+  blatt(kopf(q.text || q.art, `<p class="zahl">${eur(q.cent)} am ${langesDatum(q.d)}</p>`) + `${q.art === 'Zakat' ? `<button class="schalter" role="switch" id="zalt" aria-checked="${alt}" data-tu="zalt" data-w="${h(id)}"><span><strong>War für ein früheres Jahr</strong><span class="leise">Dann zählt sie nicht für das Jahr, das die App gerade rechnet.</span></span><i></i></button>` : ''}${q.konto ? `<button class="knopf" data-tu="buchung" data-w="${h(id)}">Kategorie ändern</button>` : `<button class="knopf" data-tu="zgweg" data-w="${h(id)}">Löschen</button>`}`);
+}
+const blattStart = () => blatt(kopf('Beginn deines Zakat-Jahres', '<p>Der Tag, an dem du den Nisab erreicht hast und seitdem nicht mehr darunter warst. Oder der Tag, an dem deine letzte Zakat fällig war.</p>') + `<form id="zsform" class="blatt" novalidate>${tagFeld('Seit wann', S.zakat.start || W.Zk.start || STAND)}<button class="knopf haupt">Speichern</button>${S.zakat.start ? '<button type="button" class="knopf" data-tu="zstartweg">Wieder automatisch erkennen</button>' : ''}</form>`);
+const blattPreis = () => { const P = W.Zk.preis; return blatt(kopf('Preise selbst eintragen', '<p>Preis für 1 Gramm Feingold und Feinsilber in Euro.</p>') + `<form id="zvform" class="blatt" novalidate><div class="zwei">${feld('gold', '1 g Gold', P ? zahlFeld(Math.round(P.g)) : '')}${feld('silber', '1 g Silber', P ? zahlFeld(Math.round(P.s)) : '')}</div><button class="knopf haupt">Speichern</button></form>`); };
+const tagFehler = (d) => !d ? 'Wähle ein Datum.' : d > STAND ? 'Der Tag liegt in der Zukunft.' : d < '2000-01-01' ? 'Das ist zu lange her.' : '';
+const kennung = (a) => a + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const FORMULAR = {
+  uform(f, w) {
+    const name = w.name.replace(/[/,]/g, ' ').replace(/\s+/g, ' ').trim(), da = pfade(S, [w.kat]).some((k) => norm(teile(k).unter) === norm(name)), x = fehler(f, 'name', norm(name).trim().length < 2 ? 'Mindestens zwei Buchstaben.' : da ? 'Die gibt es schon.' : ''); if (x) return x.focus();
+    const dazu = (S) => { (S.unter[w.kat] ||= []).push(name); }; if (w.buchung) return setzeKat(w.buchung, w.kat + '/' + name, dazu); zuBlatt(); aendere(`${name} gehört jetzt zu ${w.kat}. Du kannst es bei jeder Buchung wählen.`, dazu);
+  },
+  zkform(f, w) {
+    const minus = /^\s*[-−]/.test(w.betrag), c = leseEuro(w.betrag.replace(/^\s*[-−]\s*/, '')), x = [fehler(f, 'betrag', c === null ? 'Zum Beispiel 2450,30' : ''), fehler(f, 'd', tagFehler(w.d))].find(Boolean); if (x) return x.focus();
+    zuBlatt(); aendere('Kontostand gespeichert. Ab jetzt rechnet die App selbst weiter.', (S) => { S.zakat.konto = { cent: minus ? -c : c, d: w.d }; });
+  },
+  zpform(f, w) {
+    const c = leseEuro(w.betrag), p = S.zakat.posten.find((x) => x.id === Z.posten), x = [fehler(f, 'betrag', c === null || (!c && !p) ? metall(w.art) ? 'Zum Beispiel 12,5' : 'Zum Beispiel 850' : ''), fehler(f, 'd', tagFehler(w.d))].find(Boolean); if (x) return x.focus();
+    const neu_ = { name: w.name.trim(), ...(metall(w.art) && { fein: +w.fein, tragen: $('#tragen').getAttribute('aria-checked') === 'true' }) }; zuBlatt();
+    aendere(`${neu_.name || WERT_ARTEN[w.art]} ist gespeichert.`, (S) => { let q = S.zakat.posten.find((x) => x.id === p?.id); if (!q) S.zakat.posten.push(q = { id: kennung('p'), art: w.art, werte: [] }); Object.assign(q, neu_); q.werte = [...q.werte.filter((x) => x.d !== w.d), { d: w.d, w: c }]; });
+  },
+  zgform(f, w) {
+    const c = leseEuro(w.betrag), x = [fehler(f, 'betrag', c ? '' : 'Zum Beispiel 50'), fehler(f, 'd', tagFehler(w.d))].find(Boolean); if (x) return x.focus();
+    zuBlatt(); Z.gabe = w.d.slice(0, 7); aendere(`${w.art} über ${eur(c)} eingetragen.`, (S) => { S.zakat.gezahlt.push({ id: kennung('z'), d: w.d, cent: c, art: w.art, text: w.text.trim() }); });
+  },
+  zsform(f, w) {
+    const t = W.Zk.tage.findLast((t) => t.d >= w.d && t.q < 1), x = fehler(f, 'd', tagFehler(w.d) || (t ? `Am ${langesDatum(t.d)} hattest du ${eur(t.rein)}, das war unter dem Nisab. Dein Jahr kann erst danach beginnen.` : '')); if (x) return x.focus();
+    zuBlatt(); aendere('Beginn gespeichert.', (S) => { S.zakat.start = w.d; });
+  },
+  zvform(f, w) {
+    const g = leseEuro(w.gold), s = leseEuro(w.silber), x = [fehler(f, 'gold', g ? '' : 'Zum Beispiel 109,30'), fehler(f, 'silber', !s ? 'Zum Beispiel 1,28' : s >= g ? 'Silber ist viel billiger als Gold.' : '')].find(Boolean); if (x) return x.focus();
+    zuBlatt(); aendere('Preise gespeichert.', (S) => { S.zakat.preise[STAND.slice(0, 7)] = [g, s]; S.zakat.selbst = true; });
+  }
+};
 
 /* ---------- Ladebild ---------- */
 let ladeUhr;
@@ -1343,15 +1643,37 @@ function aendere(text, f) { davor = structuredClone(S); f(S); neu(); melde(typeo
 function melde(text, rueck = true) { const m = $('#meldung'); $('p', m).textContent = text; $('button', m).hidden = !rueck; m.classList.remove('weg'); clearTimeout(uhr); uhr = setTimeout(() => m.classList.add('weg'), S.design.undo * 1000); }
 const zuBlatt = () => { if ($('#blatt').open) $('#blatt').close(); };
 function fehler(form, name, text) { const f = form.elements[name], e = f.parentElement.querySelector('.fehler'); e.textContent = text; e.hidden = !text; f.setAttribute('aria-invalid', !!text); return text ? f : null; }
+// Eine Kategorie festlegen. Beim ersten Mal merkt sich die App den Namen und fragt bei der nächsten Buchung einmal nach.
+function setzeKat(id, kat, vorher) {
+  const b = BUCHUNGEN.find((x) => x.id === id), o = ordne(b, S), alle = !erkenne(b).namenlos && (!$('#blatt').open || Z.umfang === 'alle'); zuBlatt();
+  aendere(alle ? `${o.name} ist jetzt ${katText(kat)}. Gilt für ${zahl(W.anzahl[o.key], 'Buchung', 'Buchungen')} und alle künftigen.` : `Diese eine Buchung ist jetzt ${katText(kat)}.`, (S) => {
+    vorher?.(S); if (!alle) { S.einzeln[b.id] = kat; return; }
+    const L = BUCHUNGEN.filter((x) => ordne(x, S).key === o.key); S.regeln[o.key] = kat; delete S.einzeln[b.id];
+    if (L.length < 3) S.lern[o.key] = { d: L.reduce((d, x) => x.d > d ? x.d : d, b.d) }; else delete S.lern[o.key];
+  });
+}
+// Eine gesagte oder eingetippte Regel gilt sofort und ohne Nachfrage
+function nimmRegel({ key, wort, kat }) {
+  const satz = `${key || `Alles mit „${wort}“`} ist ab jetzt ${katText(kat)}.`;
+  aendere(satz, (S) => { if (key) { S.regeln[key] = kat; delete S.lern[key]; return; } Object.keys(S.regeln).forEach((k) => { if (hat(norm(k), wort)) delete S.regeln[k]; }); S.eigene = [{ wort, kat }, ...S.eigene.filter((r) => norm(r.wort) !== norm(wort))]; }); return satz;
+}
 const TU = {
   seite: (e) => geheZu(e.dataset.w), monat(e) { Z.monat = e.dataset.w; Z.suche = ''; neu(); },
   kat(e) { geheZu('buchungen', e.dataset.w); }, leeren() { Z.kat = Z.suche = ''; neu(); },
   buchung: (e) => blattBuchung(e.dataset.w), vertrag: (e) => blattVertrag(e.dataset.w), neu: (e) => blattVertrag(null, e.dataset.w, e.dataset.t), regelneu: blattRegel, zu: zuBlatt,
   umfang(e) { Z.umfang = e.dataset.w; blattBuchung(Z.blatt); $(`[data-tu=umfang][data-w=${Z.umfang}]`).focus(); },
-  setze(e) {
-    const b = BUCHUNGEN.find((x) => x.id === e.dataset.b), o = ordne(b, S), kat = e.dataset.w, alle = !erkenne(b).namenlos && (!$('#blatt').open || Z.umfang === 'alle'); zuBlatt();
-    aendere(alle ? `${o.name} ist jetzt ${kat}. Gilt für ${zahl(W.anzahl[o.key], 'Buchung', 'Buchungen')} und alle künftigen.` : `Diese eine Buchung ist jetzt ${kat}.`, (S) => { if (alle) { S.regeln[o.key] = kat; delete S.einzeln[b.id]; } else S.einzeln[b.id] = kat; });
-  },
+  setze: (e) => setzeKat(e.dataset.b, e.dataset.w), hauptkat(e) { blattBuchung(Z.blatt, e.dataset.w); $('#genauer .chip').focus(); $('#genauer').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  gelernt: (e) => aendere(`Gemerkt. „${e.dataset.w}“ macht die App ab jetzt allein.`, (S) => { delete S.lern[e.dataset.w]; }),
+  mehrfragen() { Z.fragen = (Z.fragen || 1) + 2; neu(); },
+  alleraten() { const G = offenGruppen().filter((g) => !erkenne(g[0]).namenlos).map((g) => ordne(g[0], S)).filter((o) => o.rat); aendere(`${zahl(G.length, 'Vorschlag', 'Vorschläge')} übernommen.`, (S) => G.forEach((o) => { S.regeln[o.key] = o.rat; })); },
+  zkonto: blattKonto, zposten: (e) => blattPosten(e.dataset.w), zzahlung: blattZahlung, zansehen: (e) => blattAnsehen(e.dataset.w), zstart: blattStart, zpreis: blattPreis, zja: (e) => blattPosten('', e.dataset.w, false),
+  znein: (e) => aendere(`Gemerkt: ${WERT_ARTEN[e.dataset.w]} hast du nicht.`, (S) => { S.zakat.antwort[e.dataset.w] = 'nein'; }), gabe(e) { Z.gabe = e.dataset.w; neu(); }, mehrgaben() { Z.gabenviel = (Z.gabenviel || 1) + 2; neu(); },
+  zpweg(e) { const id = e.dataset.w; zuBlatt(); aendere('Gelöscht.', (S) => { const p = S.zakat.posten.find((x) => x.id === id); S.zakat.posten = S.zakat.posten.filter((x) => x !== p); if (!S.zakat.posten.some((x) => x.art === p.art)) S.zakat.antwort[p.art] = 'nein'; }); },
+  zgweg(e) { zuBlatt(); aendere('Zahlung gelöscht.', (S) => { S.zakat.gezahlt = S.zakat.gezahlt.filter((x) => x.id !== e.dataset.w); }); },
+  zalt(e) { const id = e.dataset.w, an = !S.zakat.alt.includes(id); zuBlatt(); aendere(an ? 'Zählt für ein früheres Jahr.' : 'Zählt wieder für dieses Jahr.', (S) => { S.zakat.alt = an ? [...S.zakat.alt, id] : S.zakat.alt.filter((x) => x !== id); }); },
+  zstartweg() { zuBlatt(); aendere('Der Beginn wird wieder automatisch erkannt.', (S) => { S.zakat.start = ''; }); }, zauto: () => aendere('Der Preis kommt wieder von selbst.', (S) => { S.zakat.selbst = false; S.zakat.preisTag = ''; }),
+  unterneu: (e) => blattUnter(e.dataset.w, e.dataset.b),
+  unterweg(e) { const { k, w } = e.dataset, alt = k + '/' + w; aendere(`Unterkategorie ${w} gelöscht. Ihre Buchungen zählen jetzt nur zu ${k}.`, (S) => { S.unter[k] = S.unter[k].filter((u) => u !== w); for (const o of [S.regeln, S.einzeln]) Object.keys(o).forEach((x) => { if (o[x] === alt) o[x] = k; }); [...S.eigene, ...S.manuell].forEach((r) => { if (r.kat === alt) r.kat = k; }); }); },
   alsvertrag(e) { const k = e.dataset.w; zuBlatt(); aendere(() => `${W.V.find((v) => v.key === k).name} zählt jetzt als Vertrag, auch bei künftigen Abbuchungen.`, (S) => { S.vertrag[k] = { ...S.vertrag[k], ja: true, nein: false }; }); },
   keinvertrag(e) { const k = e.dataset.w, v = W.V.find((x) => x.key === k); zuBlatt(); aendere(v.anzahl ? `${v.name} ist kein Vertrag mehr.` : `${v.name} ist gelöscht.`, (S) => { S.manuell = S.manuell.filter((m) => m.key !== k); if (v.anzahl) S.vertrag[k] = { nein: true }; else delete S.vertrag[k]; }); },
   schalter: (e) => e.setAttribute('aria-checked', e.getAttribute('aria-checked') !== 'true'),
@@ -1361,7 +1683,7 @@ const TU = {
   mehr: blattMehr, geplant: blattGeplant, ladebild: () => ladebild(4000), ladenzu: () => { if (!APP || APP.bereit()) ladeZu(); }, mehrzeilen() { Z.stapel = (Z.stapel || 1) + 1; $('#treffer').innerHTML = treffer(); },
   design(e) { const { f, w } = e.dataset, alt = S.design[f]; S.design[f] = w === 'true' ? true : w === 'false' ? false : isNaN(w) ? w : +w; speichere(); $('#meldung').classList.add('weg'); if (f === 'stil' && w !== alt) ausbreiten(e, w, neu); else neu(); },
   schiebe(e) { const r = reihe().slice(0, -1), i = r.indexOf(e.dataset.k), j = i + +e.dataset.w; [r[i], r[j]] = [r[j], r[i]]; S.design.reihe = r; $('#meldung').classList.add('weg'); neu(); if (document.activeElement === document.body) document.querySelector(`[data-k=${e.dataset.k}]:not([disabled])`)?.focus(); },
-  allesneu: () => aendere('Alles steht wieder auf Anfang.', (S) => { const { manuell, vertrag, wert, geplant, rechner, brutto } = S; Object.assign(S, frisch(), APP && { manuell, vertrag, wert, geplant, rechner, brutto }); if (APP) S.design.merken = 'nein'; }),
+  allesneu: () => aendere('Alles steht wieder auf Anfang.', (S) => { const { manuell, vertrag, wert, geplant, rechner, brutto, zakat } = S; Object.assign(S, frisch(), APP && { manuell, vertrag, wert, geplant, rechner, brutto, zakat }); if (APP) S.design.merken = 'nein'; }),
   wert(e) { const { k, w } = e.dataset; if (S.wert[k] === w) delete S.wert[k]; else S.wert[k] = w; $('#meldung').classList.add('weg'); neu(); },
   geplantweg: (e) => aendere('Geplante Ausgabe gelöscht.', (S) => { S.geplant = S.geplant.filter((g) => g.id !== e.dataset.w); }),
   rneu() { const R = structuredClone(rechnerStand()); const i = R.posten.at(-1)?.alltag ? R.posten.length - 1 : R.posten.length; R.posten.splice(i, 0, { name: '', cent: 0 }); S.rechner = R; neu(); $('#r-n' + i).focus(); },
@@ -1380,14 +1702,15 @@ function rechnerEingabe(f) {
 }
 document.addEventListener('pointermove', (e) => { const k = e.pointerType !== 'touch' && e.target.id === 'tag' && $('#kurve').getBoundingClientRect(); if (k) zeigeTag(Math.min(30, Math.max(0, Math.round((e.clientX - k.left) / k.width * 30)))); });
 document.addEventListener('pointermove', (e) => { const k = e.pointerType !== 'touch' && e.target.id === 'ftag' && $('#tage').getBoundingClientRect(); if (k) zeigeFixTag(Math.min(W.F.length - 1, Math.max(0, Math.floor((e.clientX - k.left) / k.width * 31)))); });
+document.addEventListener('pointermove', (e) => { const k = e.pointerType !== 'touch' && e.target.id === 'ztag' && $('#zkurve').getBoundingClientRect(), n = W?.ZT?.length - 1; if (k) zeigeZakatTag(Math.min(n, Math.max(0, Math.round((e.clientX - k.left) / k.width * n)))); });
 document.addEventListener('pointerover', (e) => { if (!$('#saeulen')) return; const b = e.target.closest?.('#saeulen button'); $('#lies-saeule').innerHTML = liesSaeule(b ? b.dataset.w : Z.monat); });
-document.addEventListener('input', (e) => { if (e.target.dataset.r) return rechnerEingabe(e.target); if (e.target.id === 'tag') return zeigeTag(+e.target.value); if (e.target.id === 'ftag') return zeigeFixTag(+e.target.value); if (e.target.getAttribute('aria-invalid') === 'true') fehler(e.target.form, e.target.name, ''); if (e.target.id === 'suche') { Z.suche = e.target.value; $('#treffer').innerHTML = treffer(); } if (e.target.id === 'probe') { Z.probe = e.target.value; $('#ergebnis').innerHTML = probe(); } });
-document.addEventListener('change', (e) => { if (e.target.id === 'kat') { Z.kat = e.target.value; neu(); } if (e.target.name === 'kat' && $('#schon')) $('#schon').innerHTML = schonDa(e.target.value); });
+document.addEventListener('input', (e) => { if (e.target.dataset.r) return rechnerEingabe(e.target); if (e.target.id === 'tag') return zeigeTag(+e.target.value); if (e.target.id === 'ftag') return zeigeFixTag(+e.target.value); if (e.target.id === 'ztag') return zeigeZakatTag(+e.target.value); if (e.target.getAttribute('aria-invalid') === 'true') fehler(e.target.form, e.target.name, ''); if (e.target.id === 'suche') { Z.suche = e.target.value; $('#treffer').innerHTML = treffer(); } if (e.target.id === 'probe') { Z.probe = e.target.value; $('#ergebnis').innerHTML = probe(); } });
+document.addEventListener('change', (e) => { if (e.target.id === 'kat') { Z.kat = e.target.value; neu(); } if (e.target.id === 'zart') { blattPosten('', e.target.value); $('#zart').focus(); } if (e.target.name === 'kat' && $('#schon')) $('#schon').innerHTML = schonDa(e.target.value); });
 document.addEventListener('submit', (e) => {
-  e.preventDefault(); const f = e.target, w = Object.fromEntries(new FormData(f)); if (APP?.formular[f.id]) return APP.formular[f.id](f, w);
+  e.preventDefault(); const f = e.target, w = Object.fromEntries(new FormData(f)); if (APP?.formular[f.id]) return APP.formular[f.id](f, w); if (FORMULAR[f.id]) return FORMULAR[f.id](f, w);
   if (f.id === 'rform') {
     const wort = w.wort.trim(), x = fehler(f, 'wort', norm(wort).trim().length < 2 ? 'Schreib mindestens zwei Buchstaben rein.' : ''); if (x) return x.focus();
-    zuBlatt(); return aendere(`Alles mit „${wort}“ ist ab jetzt ${w.kat}.`, (S) => { S.eigene = [{ wort, kat: w.kat }, ...S.eigene.filter((r) => norm(r.wort) !== norm(wort))]; });
+    zuBlatt(); return nimmRegel({ wort, kat: w.kat });
   }
   if (f.id === 'gform') {
     const text = w.text.trim(), cent = leseEuro(w.betrag), x = [fehler(f, 'text', text ? '' : 'Schreib kurz, wofür.'), fehler(f, 'betrag', cent ? '' : 'Zum Beispiel 320'), fehler(f, 'd', w.d > STAND ? '' : 'Wähle einen Tag in der Zukunft.')].find(Boolean); if (x) return x.focus();
@@ -1399,7 +1722,7 @@ document.addEventListener('submit', (e) => {
   const weg = $('#weg')?.getAttribute('aria-checked') === 'true'; zuBlatt();
   aendere(() => `${name} ${v ? 'ist gespeichert' : 'ist eingetragen'}. Deine Fixkosten sind jetzt ${eur(vertragsSumme(W.V))} im Monat.`, (S) => {
     if (!v) { const key = 'm' + Date.now(); S.manuell.push({ key, name, kat: w.kat, betrag, proJahr: +w.proJahr, naechste: w.naechste }); if (w.bis) S.vertrag[key] = { bis: w.bis }; return; }
-    const s = S.vertrag[v.key] = { ...S.vertrag[v.key], weg, bis: w.bis || undefined }; if (name !== v.name) s.name = name; if (betrag !== v.betrag) s.betrag = betrag; if (+w.proJahr !== v.proJahr) s.proJahr = +w.proJahr; if (w.kat !== v.kat) S.regeln[v.key] = w.kat;
+    const s = S.vertrag[v.key] = { ...S.vertrag[v.key], weg, bis: w.bis || undefined }; if (name !== v.name) s.name = name; if (betrag !== v.betrag) s.betrag = betrag; if (+w.proJahr !== v.proJahr) s.proJahr = +w.proJahr; if (w.kat !== voll(v)) S.regeln[v.key] = w.kat;
   });
 });
 
@@ -1411,7 +1734,7 @@ const FUELLT = ['#gross', '#r-ergebnis .gross'];
 function anteil(q) {
   const { E, V, jahr, gehalt, quelle } = W, je = vertragsSumme(V), max = (L, f) => Math.max(1, ...L.map(f));
   if (q !== '#gross') { const R = rechnerStand(); return (R.netto - summe(R.posten, (p) => p.cent)) / (R.netto || 1); }
-  return { uebersicht: () => E.ueb / max(jahr, (m) => m.ueb), buchungen: () => Z.kat ? (W.M.kat[Z.kat] || 0) / (W.M.fix + W.M.vari || 1) : (W.M.fix + W.M.vari) / max(jahr, (m) => m.fix + m.vari), vertraege: () => je / (gehalt.schnitt || 1), fixkosten: () => je / (gehalt.schnitt || 1), zuordnung: () => (quelle.liste + quelle.gemini) / (BUCHUNGEN.length || 1), sparen: () => summe(aktive().filter((v) => S.wert[v.key] === 'weg'), imMonat) / (je || 1), versicherungen: () => vertragsSumme(aktive().filter((v) => ['Autoversicherung', 'Versicherungen'].includes(v.kat))) / (je || 1), arbeit: () => gehalt.schnitt / (gehalt.max || 1) }[Z.seite]?.() || 0;
+  return { uebersicht: () => E.ueb / max(jahr, (m) => m.ueb), buchungen: () => Z.kat ? (W.M.kat[Z.kat] || 0) / (W.M.fix + W.M.vari || 1) : (W.M.fix + W.M.vari) / max(jahr, (m) => m.fix + m.vari), vertraege: () => je / (gehalt.schnitt || 1), fixkosten: () => je / (gehalt.schnitt || 1), zakat: () => W.Zk.offen > 0 ? 1 : W.Zk.start ? zakatWeg() : W.Zk.heute?.q || 0, zuordnung: () => (quelle.liste + quelle.gemini) / (BUCHUNGEN.length || 1), sparen: () => summe(aktive().filter((v) => S.wert[v.key] === 'weg'), imMonat) / (je || 1), versicherungen: () => vertragsSumme(aktive().filter((v) => v.kat === 'Versicherungen')) / (je || 1), arbeit: () => gehalt.schnitt / (gehalt.max || 1) }[Z.seite]?.() || 0;
 }
 const stand = (q) => { const m = $(q)?.parentElement.querySelector('.motiv'); return m ? getComputedStyle(m).getPropertyValue('--p') : 0; };
 function motiv(q, vor) {
@@ -1439,17 +1762,17 @@ function kleide() {
 }
 function neu() {
   rechne(); const fokus = document.activeElement?.id, andere = !!gezeigt.seite && gezeigt.seite !== Z.seite, zeit = !andere && gezeigt.monat && gezeigt.monat !== Z.monat ? (Z.monat > gezeigt.monat ? 1 : -1) : 0;
-  const L = reihe().slice(0, 4), marke = `<b aria-label="${W.offen.length} unsicher">${W.offen.length}</b>`;
+  const L = reihe().slice(0, leiste()), marke = `<b aria-label="${W.offen.length} unsicher">${W.offen.length}</b>`;
   const vor = Object.fromEntries(FUELLT.map((q) => [q, andere ? 0 : stand(q)]));
   const M = merke($('#nav')), I = andere ? merke() : merke($('#inhalt')), alt = andere ? abschied() : null;
-  kleide();
+  const linie = !andere && $('.zp')?.getAttribute('d'); kleide();
   $('#nav').innerHTML = L.map((k) => `<button id="n-${k}" data-tu="seite" data-w="${k}" ${k === Z.seite ? 'aria-current="page"' : ''}>${bild(k)}<span>${SEITEN[k][2] || SEITEN[k][0]}</span>${k === 'buchungen' && W.offen.length ? marke : ''}</button>`).join('') + `<button id="n-mehr" data-tu="mehr" aria-haspopup="dialog" ${L.includes(Z.seite) ? '' : 'aria-current="true"'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span>${!L.includes('buchungen') && W.offen.length ? marke : ''}</button>`;
-  $('#inhalt').innerHTML = SEITE[Z.seite](); document.title = SEITEN[Z.seite][0] + ' · Finanz-Cockpit'; speichere(); FUELLT.forEach((q) => motiv(q, vor[q]));
+  $('#inhalt').innerHTML = SEITE[Z.seite](); document.title = SEITEN[Z.seite][0] + ' · Finanz-Cockpit'; speichere(); FUELLT.forEach((q) => motiv(q, vor[q])); zakatGleite(linie);
   bewege($('#nav'), M); bewege($('#inhalt'), I); if (zeit) schiebeMonat(zeit); if (andere) ankunft(alt, reihe().indexOf(Z.seite) > reihe().indexOf(gezeigt.seite) ? 1 : -1);
   gezeigt = { seite: Z.seite, monat: Z.monat };
   if (fokus) document.getElementById(fokus)?.focus({ preventScroll: true });
 }
-breit.addEventListener('change', neu);
+[breit, weit].forEach((m) => m.addEventListener('change', () => { if (gezeigt.seite) neu(); }));
 if (SEITEN[location.hash.slice(1)]) Z.seite = location.hash.slice(1);
 if (APP) { $('#frag').hidden = false; APP.start(); } else {
   const zeigeSpruch = ersterStart || S.design.spruch === 'immer';
