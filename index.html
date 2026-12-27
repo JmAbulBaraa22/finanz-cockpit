@@ -235,6 +235,10 @@ legend { margin-bottom: var(--a2); }
 .feld .fehler { color: var(--rot); font-size: .875rem; }
 .zwei { align-items: start; display: grid; grid-template-columns: 1fr 1fr; gap: var(--a3); }
 fieldset { border: 0; padding: 0; min-width: 0; display: grid; gap: var(--a2); }
+.gruppe > legend { color: var(--gold); font-weight: 600; } .gruppe > .chips:empty { min-height: 44px; border: 1px dashed var(--linie-stark); border-radius: var(--rund-innen); }
+.gruppe > .chips > .chip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; } .chip.zieht { position: relative; z-index: 2; scale: 1.06; box-shadow: var(--tiefe); background: var(--vorn); color: var(--text); cursor: grabbing; }
+.katkopf { display: flex; justify-content: space-between; align-items: center; gap: var(--a3); } .katkopf h3 { font-size: 1rem; } .katkopf .knopf { display: inline-flex; align-items: center; gap: var(--a2); flex: none; } .katkopf svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } @media (hover: none) { .nurpc { display: none; } }
+#genauer { margin-top: var(--a2); padding-left: var(--a3); border-left: 2px solid var(--gold); }
 .wahl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--grund); border: 1px solid var(--linie-stark); border-radius: var(--rund-innen); padding: 3px; }
 .wahl button { min-height: 44px; padding: var(--a1) var(--a2); text-align: center; font-size: .9375rem; line-height: 1.2; border-radius: 4px; color: var(--text-2); }
 .wahl { isolation: isolate; } .wahl button { position: relative; }
@@ -477,61 +481,79 @@ dialog[open]::backdrop { opacity: 1; } @starting-style { dialog[open]::backdrop 
 const EINNAHMEN = ['Gehalt', 'Verkäufe', 'Sonstige Einnahmen'];
 const NEUTRAL = 'Umbuchung'; // eigenes Geld auf eigenes Konto: weder Einnahme noch Ausgabe
 const OFFEN = 'Unsicher';
-const AUSGABEN = ['Supermarkt', 'Auto', 'Versicherungen', 'Wohnen', 'Energie', 'Internet', 'Abos', 'Online-Einkauf', 'Kleidung', 'Geschäft', 'Ämter und Gebühren', 'Familie', 'Sadaqa', 'Zakat', 'Bargeld', 'Sonstiges'];
-// Unterkategorien stehen überall als „Auto/Tanken“. Eigene kommen in S.unter dazu.
-const UNTER = { Supermarkt: ['Drogerie'], Auto: ['Tanken', 'Werkstatt', 'Parken'], Versicherungen: ['Auto', 'Haftpflicht', 'Hausrat', 'Rechtsschutz'], 'Online-Einkauf': ['Kleidung', 'Technik', 'Möbel und Haushalt', 'Geschenke'], Sonstiges: ['Essen unterwegs', 'Haushalt', 'Gesundheit', 'Bildung', 'Bahn und Bus', 'Reisen', 'Verein', 'Kredit'] };
+// Die Hauptliste in vier Abschnitten. „Sonstiges“ gibt es in jedem, gespeichert wird es mit dem Abschnitt im Namen.
+const ABSCHNITTE = {
+  Haushalt: ['Wohnung', 'Energie', 'Internet', 'Familie', 'Frau', 'Einkauf', 'Abos', 'Auto', 'Versicherungen', 'Ämter und Gebühren', 'Sonstiges Haushalt'],
+  'Persönlich': ['Eigenbedarf', 'Bargeld', 'Sonstiges Persönlich'],
+  'Geschäftlich': ['Geschäft', NEUTRAL, 'Sonstiges Geschäftlich'],
+  Deen: ['Sadaqa', 'Zakat', 'Schulden', 'Sonstiges Deen']
+};
+const AUSGABEN = Object.values(ABSCHNITTE).flat().filter((k) => k !== NEUTRAL);
+const BEIDES = ['Schulden']; // jemand gibt dir Geld zurück: Einnahme. Du verleihst welches: Ausgabe
+// Deine eigene Reihenfolge (S.ordnung), sonst die von oben. Jede Kategorie steht immer genau einmal da, auch wenn später neue dazukommen.
+function geordnet(S) {
+  const G = { Einnahmen: EINNAHMEN, ...ABSCHNITTE }, da = new Set(), aus = Object.fromEntries(Object.keys(G).map((g) => [g, (S?.ordnung?.[g] || []).filter((k) => KATEGORIEN.includes(k) && !da.has(k) && da.add(k))]));
+  Object.entries(G).forEach(([g, L]) => aus[g].push(...L.filter((k) => !da.has(k)))); return aus;
+}
+const inGruppen = (liste, S) => Object.entries(geordnet(S)).map(([g, L]) => [g, L.filter((k) => liste.includes(k))]).filter(([, L]) => L.length);
+const imAbschnitt = (k, g = '') => k.startsWith('Sonstiges ') && k.endsWith(g) ? 'Sonstiges' : k;
+// Unterkategorien stehen überall als „Auto/Sprit“. Eigene kommen in S.unter dazu.
+const UNTER = { Auto: ['Sprit', 'Reparatur'], Versicherungen: ['Auto', 'Haftpflicht', 'Hausrat', 'Rechtsschutz'], Eigenbedarf: ['Kleidung', 'Geschenke'], 'Geschäft': ['eBay', 'Fräserei'], 'Sonstiges Persönlich': ['Essen unterwegs', 'Gesundheit', 'Bildung', 'Bahn und Bus', 'Reisen', 'Verein'] };
+const gibtEs = (k, S) => { const { kat, unter } = teile(k); return !unter || UNTER[kat]?.includes(unter) || !!S?.unter[kat]?.includes(unter) ? k : kat; }; // sonst zählt nur die Hauptkategorie
 const teile = (k) => { const [kat, unter = ''] = String(k).split('/'); return { kat, unter }; }, voll = (o) => o.unter ? o.kat + '/' + o.unter : o.kat, katText = (k) => String(k).replace('/', ', ');
 const pfade = (S, liste = KATEGORIEN) => liste.flatMap((k) => [k, ...new Set([...(UNTER[k] || []), ...(S.unter[k] || [])])].map((u, i) => i ? k + '/' + u : k));
 const KATEGORIEN = [...AUSGABEN, ...EINNAHMEN, NEUTRAL];
 
 // Händlerliste: Kategorie | Suchwörter. Von oben nach unten, das Genauere steht zuerst (ALDI TALK vor ALDI).
+// Was es nicht als Unterkategorie gibt (Parken, Kredit), siehst du nicht. Es hilft nur beim Erkennen von Verträgen.
 const HAENDLER = `
 Internet|ALDI TALK,LIDL CONNECT,EDEKA SMART,TELEKOM,CONGSTAR,VODAFONE,O2,TELEFONICA,1&1,DRILLISCH,WINSIM,FREENET,KLARMOBIL,BLAU MOBILFUNK,LEBARA,LYCAMOBILE,FONIC,OTELO,SIPGATE,NETCOLOGNE,PYUR,DEUTSCHE GLASFASER
 Abos|AMAZON PRIME,PRIME VIDEO,NETFLIX,DISNEY PLUS,GOOGLE ONE,GOOGLE STORAGE,YOUTUBE PREMIUM,ICLOUD,APPLE COM BILL,MICROSOFT 365,ADOBE,DAZN,WOW TV,RTL PLUS,AUDIBLE,OPENAI,CHATGPT,ANTHROPIC,CLAUDE AI,CANVA,MCFIT,FITX,CLEVER FIT,JOHN REED,EASYFITNESS,FITNESSPARK,FITNESSSTUDIO
-Geschäft|VELNO,EBAY SHOP,EBAY GEBUEHREN,EBAY SERVICES,SHOPIFY,STRATO,IONOS,LEXOFFICE,SEVDESK
-Auto/Tanken|ARAL,SHELL,ESSO,JET,TOTALENERGIES,TOTAL SERVICE,AGIP,ENI,OMV,AVIA,HEM TANKSTELLE,STAR TANKSTELLE,BP TANKSTELLE,RAIFFEISEN TANK,EDEKA TANKSTELLE,KAUFLAND TANKSTELLE,GLOBUS TANKSTELLE,SB TANK,ENBW MOBILITY,IONITY
-Supermarkt|LIDL,ALDI,REWE,EDEKA,NETTO,PENNY,KAUFLAND,NORMA,GLOBUS,WASGAU,TEGUT,ALNATURA,DENNS,HIT MARKT,FAMILA,COMBI,MARKTKAUF,SPAR EXPRESS,NAHKAUF,CAP MARKT,BIO COMPANY,MIX MARKT,PICNIC,FLINK
-Supermarkt/Drogerie|DM,DM DROGERIE,ROSSMANN,DROGERIE MUELLER,MUELLER HANDELS,BUDNI
-Sonstiges/Essen unterwegs|MCDONALDS,MC DONALDS,BURGER KING,KFC,SUBWAY,DOMINOS,PIZZA HUT,LIEFERANDO,TAKEAWAY COM,UBER EATS,WOLT,STARBUCKS,NORDSEE,BACKWERK,KAMPS,DITSCH
-Auto/Werkstatt|ATU,A T U,PITSTOP,EUROMASTER,VERGOELST,TUEV,DEKRA
+Geschäft/eBay|VELNO,EBAY SHOP,EBAY GEBUEHREN,EBAY SERVICES
+Geschäft|SHOPIFY,STRATO,IONOS,LEXOFFICE,SEVDESK
+Auto/Sprit|ARAL,SHELL,ESSO,JET,TOTALENERGIES,TOTAL SERVICE,AGIP,ENI,OMV,AVIA,HEM TANKSTELLE,STAR TANKSTELLE,BP TANKSTELLE,RAIFFEISEN TANK,EDEKA TANKSTELLE,KAUFLAND TANKSTELLE,GLOBUS TANKSTELLE,SB TANK,ENBW MOBILITY,IONITY
+Einkauf|LIDL,ALDI,REWE,EDEKA,NETTO,PENNY,KAUFLAND,NORMA,GLOBUS,WASGAU,TEGUT,ALNATURA,DENNS,HIT MARKT,FAMILA,COMBI,MARKTKAUF,SPAR EXPRESS,NAHKAUF,CAP MARKT,BIO COMPANY,MIX MARKT,PICNIC,FLINK
+Einkauf/Drogerie|DM,DM DROGERIE,ROSSMANN,DROGERIE MUELLER,MUELLER HANDELS,BUDNI
+Sonstiges Persönlich/Essen unterwegs|MCDONALDS,MC DONALDS,BURGER KING,KFC,SUBWAY,DOMINOS,PIZZA HUT,LIEFERANDO,TAKEAWAY COM,UBER EATS,WOLT,STARBUCKS,NORDSEE,BACKWERK,KAMPS,DITSCH
+Auto/Reparatur|ATU,A T U,PITSTOP,EUROMASTER,VERGOELST,TUEV,DEKRA
 Auto/Parken|PARKSTER,EASYPARK,PAYBYPHONE,APCOA,CONTIPARK
 Auto|AUTODOC,KFZTEILE 24,ADAC,IMO CAR WASH,MR WASH
-Sonstiges/Haushalt|IKEA,OBI,HORNBACH,BAUHAUS,TOOM,HAGEBAU,HELLWEG,ACTION,TEDI,WOOLWORTH,POCO,ROLLER,MOEMAX,XXXLUTZ,JYSK,DEPOT,KODI,EURO SHOP
-Kleidung|H&M,C&A,ZARA,PRIMARK,KIK,TAKKO,DEICHMANN,ZALANDO,ABOUT YOU,PEEK CLOPPENBURG,TK MAXX,DECATHLON,INTERSPORT,SNIPES,FOOT LOCKER,NIKE,ADIDAS,SHEIN,VINTED
-Online-Einkauf|AMAZON,AMZN,EBAY,OTTO,TEMU,ALIEXPRESS,MEDIA MARKT,MEDIAMARKT,SATURN,CYBERPORT,ALTERNATE,NOTEBOOKSBILLIGER,ETSY,KLEINANZEIGEN,DHL,HERMES,DPD
-Sonstiges/Bildung|THALIA,HUGENDUBEL,WELTBILD,UDEMY,COURSERA,IHK
-Sonstiges/Bahn und Bus|DB VERTRIEB,DEUTSCHE BAHN,DEUTSCHLANDTICKET,FLIXBUS,FLIX,RNV,VRN
-Sonstiges/Reisen|LUFTHANSA,RYANAIR,EUROWINGS,SUNEXPRESS,SUNEXPRES,PEGASUS,TURKISH AIRLINES,CONDOR,TUIFLY,BOOKING COM,AIRBNB
+Sonstiges Haushalt/Möbel und Baumarkt|IKEA,OBI,HORNBACH,BAUHAUS,TOOM,HAGEBAU,HELLWEG,ACTION,TEDI,WOOLWORTH,POCO,ROLLER,MOEMAX,XXXLUTZ,JYSK,DEPOT,KODI,EURO SHOP
+Eigenbedarf/Kleidung|H&M,C&A,ZARA,PRIMARK,KIK,TAKKO,DEICHMANN,ZALANDO,ABOUT YOU,PEEK CLOPPENBURG,TK MAXX,DECATHLON,INTERSPORT,SNIPES,FOOT LOCKER,NIKE,ADIDAS,SHEIN,VINTED
+Eigenbedarf|AMAZON,AMZN,EBAY,OTTO,TEMU,ALIEXPRESS,MEDIA MARKT,MEDIAMARKT,SATURN,CYBERPORT,ALTERNATE,NOTEBOOKSBILLIGER,ETSY,KLEINANZEIGEN,DHL,HERMES,DPD
+Sonstiges Persönlich/Bildung|THALIA,HUGENDUBEL,WELTBILD,UDEMY,COURSERA,IHK
+Sonstiges Persönlich/Bahn und Bus|DB VERTRIEB,DEUTSCHE BAHN,DEUTSCHLANDTICKET,FLIXBUS,FLIX,RNV,VRN
+Sonstiges Persönlich/Reisen|LUFTHANSA,RYANAIR,EUROWINGS,SUNEXPRESS,SUNEXPRES,PEGASUS,TURKISH AIRLINES,CONDOR,TUIFLY,BOOKING COM,AIRBNB
 Ämter und Gebühren|RUNDFUNK ARD ZDF,ARD ZDF,BEITRAGSSERVICE,RUNDFUNKBEITRAG,KFZ STEUER,BUNDESKASSE,ZOLLAMT,HAUPTZOLLAMT,FINANZAMT,LANDESOBERKASSE,LANDESJUSTIZKASSE,STADTKASSE,GEMEINDEKASSE,KREISVERWALTUNG,KONTOFUEHRUNG,ENTGELTABSCHLUSS
 Sadaqa|SPENDE,SPENDEN,SADAQA,SADAKA,ISLAMIC RELIEF,MUSLIMEHELFEN,MUSLIME HELFEN,MOSCHEE,ROTES KREUZ,AERZTE OHNE GRENZEN,UNICEF
 Bargeld|GELDAUTOMAT,GA NR,GA IBAN,BARGELDAUSZAHLUNG,BARGELDABHEBUNG,ATM
-Wohnen|MIETE,KALTMIETE,WARMMIETE,NEBENKOSTEN,HAUSVERWALTUNG,WOHNUNGSBAU,WOHNBAU
+Wohnung|MIETE,KALTMIETE,WARMMIETE,NEBENKOSTEN,HAUSVERWALTUNG,WOHNUNGSBAU,WOHNBAU
 Energie|STADTWERKE,PFALZWERKE,EON ENERGIE,E ON ENERGIE,VATTENFALL,EPRIMO,YELLO,ENBW,GASVERSORGUNG
-Sonstiges/Gesundheit|APOTHEKE,DOCMORRIS,SHOP APOTHEKE,ARZTPRAXIS,ZAHNARZT,ZAHNARZTPRAXIS,PRAXIS DR,OPTIKER,FIELMANN,APOLLO OPTIK,KLINIKUM
-`.trim().split('\n').flatMap((z, i) => { const [kat, w] = z.split('|'); return w.split(',').map((wort) => ({ kat, wort, name: true })); });
+Sonstiges Persönlich/Gesundheit|APOTHEKE,DOCMORRIS,SHOP APOTHEKE,ARZTPRAXIS,ZAHNARZT,ZAHNARZTPRAXIS,PRAXIS DR,OPTIKER,FIELMANN,APOLLO OPTIK,KLINIKUM
+`.trim().split('\n').flatMap((z) => { const [fein, w] = z.split('|'); return w.split(',').map((wort) => ({ kat: gibtEs(fein), fein, wort, name: true })); });
 // Allgemeine Wörter für kleine Läden, die in keiner Liste stehen. Hier bleibt der Name aus dem Kontoauszug.
 const ALLGEMEIN = `
-Auto/Tanken|TANKSTELLE,TANKSTATION,TANKHOF,AUTOHOF
-Supermarkt|SUPERMARKT,LEBENSMITTEL,GETRAENKEMARKT,GETRAENKE,FRISCHEMARKT,OBST,GEMUESE,METZGEREI,FLEISCHEREI,WOCHENMARKT,MARKET
-Sonstiges/Essen unterwegs|BAECKEREI,BAECKER,BACKSHOP,BACKHAUS,RESTAURANT,IMBISS,DOENER,KEBAP,KEBAB,PIZZERIA,PIZZA,GRILL,CAFE,EISCAFE,KANTINE,KIOSK,SHAWARMA,FALAFEL,BISTRO
-Auto/Werkstatt|WERKSTATT,AUTOHAUS,REIFEN
+Auto/Sprit|TANKSTELLE,TANKSTATION,TANKHOF,AUTOHOF
+Einkauf|SUPERMARKT,LEBENSMITTEL,GETRAENKEMARKT,GETRAENKE,FRISCHEMARKT,OBST,GEMUESE,METZGEREI,FLEISCHEREI,WOCHENMARKT,MARKET
+Sonstiges Persönlich/Essen unterwegs|BAECKEREI,BAECKER,BACKSHOP,BACKHAUS,RESTAURANT,IMBISS,DOENER,KEBAP,KEBAB,PIZZERIA,PIZZA,GRILL,CAFE,EISCAFE,KANTINE,KIOSK,SHAWARMA,FALAFEL,BISTRO
+Auto/Reparatur|WERKSTATT,AUTOHAUS,REIFEN
 Auto/Parken|PARKHAUS,PARKRAUM,PARKPLATZ
 Auto|KFZ TEILE,WASCHPARK,WASCHSTRASSE
-Sonstiges/Haushalt|BAUMARKT,MOEBEL,MOEBELHAUS
-Kleidung|MODEHAUS,SCHUHE,SCHUHHAUS,TEXTIL
-Sonstiges/Bildung|BUCHHANDLUNG,BUCHLADEN,BUECHER,SPRACHSCHULE
-Sonstiges/Gesundheit|OPTIK,PHYSIOTHERAPIE,SANITAETSHAUS,DR MED,MED DENT,ARZT,HAUSARZT,ZAHNMEDIZIN,KRANKENHAUS
-Sonstiges/Verein|VEREIN,FOERDERVEREIN,E V
+Sonstiges Haushalt/Möbel und Baumarkt|BAUMARKT,MOEBEL,MOEBELHAUS
+Eigenbedarf/Kleidung|MODEHAUS,SCHUHE,SCHUHHAUS,TEXTIL
+Sonstiges Persönlich/Bildung|BUCHHANDLUNG,BUCHLADEN,BUECHER,SPRACHSCHULE
+Sonstiges Persönlich/Gesundheit|OPTIK,PHYSIOTHERAPIE,SANITAETSHAUS,DR MED,MED DENT,ARZT,HAUSARZT,ZAHNMEDIZIN,KRANKENHAUS
+Sonstiges Persönlich/Verein|VEREIN,FOERDERVEREIN,E V
 Abos|FITNESS,ABONNEMENT,MITGLIEDSBEITRAG
-Sonstiges/Kredit|DARLEHEN,DARLEHENSRATE,KREDITRATE,RATENKREDIT
-`.trim().split('\n').flatMap((z) => { const [kat, w] = z.split('|'); return w.split(',').map((wort) => ({ kat, wort })); });
+Sonstiges Haushalt/Kredit|DARLEHEN,DARLEHENSRATE,KREDITRATE,RATENKREDIT
+`.trim().split('\n').flatMap((z) => { const [fein, w] = z.split('|'); return w.split(',').map((wort) => ({ kat: gibtEs(fein), fein, wort })); });
 const VERSICHERER = ['HUK', 'HUK COBURG', 'HUK 24', 'ALLIANZ', 'AXA', 'ERGO', 'DEVK', 'LVM', 'R V', 'RUV', 'GENERALI', 'COSMOSDIREKT', 'VHV', 'DEBEKA', 'SIGNAL IDUNA', 'ZURICH', 'GOTHAER', 'HDI', 'NUERNBERGER', 'BARMENIA', 'WUERTTEMBERGISCHE', 'CONTINENTALE', 'ADMIRALDIREKT', 'EUROPA GO', 'VERTI', 'DA DIREKT', 'ARAG', 'VERSICHERUNG', 'VERSICHERUNGEN'];
 const NUR_AUTO = ['HUK', 'HUK COBURG', 'HUK 24', 'VERTI', 'DA DIREKT', 'ADMIRALDIREKT', 'VHV']; // ohne nähere Angabe: Autoversicherung
 const ZWISCHEN = ['PAYPAL', 'KLARNA', 'SUMUP', 'ZETTLE', 'STRIPE', 'AMAZON PAYMENTS', 'NEXI', 'LOGPAY', 'FIRST DATA'];
 // Bei diesen Kategorien ist ein fester Rhythmus Zufall und kein Vertrag.
-const NIE_VERTRAG = ['Supermarkt', 'Sonstiges/Essen unterwegs', 'Auto/Tanken', 'Auto/Parken', 'Online-Einkauf', 'Kleidung', 'Sonstiges/Haushalt', 'Bargeld', 'Zakat', NEUTRAL, ...EINNAHMEN];
-const TYPISCH = ['Versicherungen', 'Wohnen', 'Energie', 'Internet', 'Abos', 'Sonstiges/Kredit'];
-const steht = (liste, o) => liste.includes(o.kat) || liste.includes(voll(o));
+const NIE_VERTRAG = ['Einkauf', 'Sonstiges Persönlich/Essen unterwegs', 'Auto/Sprit', 'Auto/Parken', 'Eigenbedarf', 'Sonstiges Haushalt/Möbel und Baumarkt', 'Bargeld', 'Zakat', NEUTRAL, ...EINNAHMEN];
+const TYPISCH = ['Versicherungen', 'Wohnung', 'Energie', 'Internet', 'Abos', 'Sonstiges Haushalt/Kredit'];
+const steht = (liste, o) => liste.includes(o.kat) || liste.includes(voll(o)) || liste.includes(o.fein);
 const TAKT = { 12: 'monatlich', 4: 'vierteljährlich', 2: 'halbjährlich', 1: 'jährlich' };
 
 const summe = (liste, f = (x) => x) => liste.reduce((s, x) => s + f(x), 0);
@@ -554,7 +576,7 @@ function erkenne(b) {
 const ohneOrt = (name) => { const t = String(name ?? ''), v = t.split('/')[0]; return v.length < t.length && v.replace(/[^\p{L}]/gu, '').length > 2 ? v : t; };
 function roh(b, name) {
   let wer = norm(name), was = norm(b.zweck);
-  const alles = wer + was, treffer = (kat, name) => ({ key: name, name, kat });
+  const alles = wer + was, treffer = (kat, name, fein) => ({ key: name, name, kat, fein });
   if (/ (UEBERTRAG|UMBUCHUNG|EIGENES KONTO|EIGENUEBERTRAG) /.test(alles)) return treffer(NEUTRAL, 'Eigenes Konto');
   if (b.cent > 0) {
     if (/ (GEHALT|LOHN|LOHN GEHALT|ENTGELT|BEZUEGE|VERGUETUNG) /.test(alles) || / (LOHN|GEHALTS)(ABRECHNUNG|ZAHLUNG) /.test(alles)) return treffer('Gehalt', 'Gehalt');
@@ -573,14 +595,14 @@ function roh(b, name) {
   // Bei großen Plattformen sagt erst der Zweck, worum es geht (eBay-Shop, Amazon Prime)
   if (/ (EBAY|AMAZON|AMZN|GOOGLE|APPLE) /.test(wer)) wer = alles;
   // Erst der Empfänger, dann der Verwendungszweck. Kurze Wörter zählen nur beim Empfänger.
-  for (const [text, min] of [[wer, 0], [was, 4]]) { const h = HAENDLER.find((x) => x.wort.replace(/\W/g, '').length >= min && hat(text, x.wort)); if (h) { const eigen = ['Wohnen', 'Energie', 'Sadaqa', 'Sonstiges/Gesundheit'].includes(h.kat); return treffer(h.kat, eigen && reinerName(wer) ? schoen(reinerName(wer)) : schoen(h.wort)); } }
+  for (const [text, min] of [[wer, 0], [was, 4]]) { const h = HAENDLER.find((x) => x.wort.replace(/\W/g, '').length >= min && hat(text, x.wort)); if (h) { const eigen = ['Wohnung', 'Energie', 'Sadaqa', 'Sonstiges Persönlich/Gesundheit'].includes(h.kat); return treffer(h.kat, eigen && reinerName(wer) ? schoen(reinerName(wer)) : schoen(h.wort), h.fein); } }
   const name_ = reinerName(wer), klar = schoen(name_) || String(b.name);
-  for (const text of [wer, was]) { const h = ALLGEMEIN.find((x) => hat(text, x.wort)); if (h) return treffer(h.kat, klar); }
+  for (const text of [wer, was]) { const h = ALLGEMEIN.find((x) => hat(text, x.wort)); if (h) return treffer(h.kat, klar, h.fein); }
   return { key: name_ ? klar : wer.trim() || 'Ohne Namen', name: klar, kat: b.kat || null, namenlos: !name_, ...(/ (MONEYGRAM|WESTERN UNION|REMITLY|TAPTAP SEND) /.test(alles) && { kat: null, rat: 'Familie' }) }; // b.kat: Kategorie aus dem Google Sheet, zählt nur, wenn der Name nichts verrät
 }
 
 // Alles, was du änderst, steht nur hier. „Rückgängig“ setzt einfach den Stand davor wieder ein.
-const leererStand = () => ({ regeln: {}, eigene: [], einzeln: {}, vertrag: {}, manuell: [], gemini: {}, geminiAn: true, schwelle: 75, wert: {}, geplant: [], rechner: null, brutto: 0, unter: {}, lern: {}, zakat: leereZakat(), neustart: 0, alt: null });
+const leererStand = () => ({ regeln: {}, eigene: [], einzeln: {}, vertrag: {}, manuell: [], gemini: {}, geminiAn: true, schwelle: 75, wert: {}, geplant: [], rechner: null, brutto: 0, unter: {}, ordnung: {}, lern: {}, zakat: leereZakat(), neustart: 0, alt: null });
 // konto und eigenPreis: von dir eingetragen. bank und preise: kommen von selbst. Beides bleibt gespeichert, damit du hin und her wechseln kannst.
 const leereZakat = () => ({ konto: null, bank: null, kontoSelbst: false, eigenPreis: [], posten: [], gezahlt: [], alt: [], antwort: {}, start: '', preise: {}, preisTag: '', selbst: false });
 function ordne(b, S) {
@@ -591,7 +613,7 @@ function ordne(b, S) {
   if (S.regeln[key]) return aus(S.regeln[key], 'du');
   if (wort) return aus(wort.kat, 'du');
   if (man) return aus(man.kat, 'du');
-  if (e.kat) return aus(e.kat, 'liste');
+  if (e.kat) return aus(e.kat, 'liste', { fein: e.fein });
   const g = S.gemini[key];
   if (g && S.geminiAn && g.p >= S.schwelle) return aus(g.kat, 'gemini', { p: g.p });
   return aus(OFFEN, 'offen', S.geminiAn && g?.kat ? { rat: g.kat, p: g.p } : e.rat ? { rat: e.rat } : {});
@@ -640,7 +662,7 @@ const vertragsSumme = (V) => Math.round(summe(V.filter((v) => v.aktiv), (v) => v
 // Wohin zählt eine Buchung? Einzige Stelle dafür, damit Summen und Diagramme nie auseinanderlaufen.
 function sorte(b, o, fest) {
   if (o.kat === NEUTRAL) return null;
-  if (EINNAHMEN.includes(o.kat) || (o.kat === OFFEN && b.cent > 0)) return 'ein';
+  if (EINNAHMEN.includes(o.kat) || ([OFFEN, ...BEIDES].includes(o.kat) && b.cent > 0)) return 'ein';
   return fest.has(o.key) ? 'fix' : 'vari';
 }
 function monatswerte(ym, B, S, V) {
@@ -702,15 +724,17 @@ function leseEuro(text) {
   return null;
 }
 
-/* ---------- Umzug: Kategorien, die es seit dem 26.12.2026 nicht mehr einzeln gibt ---------- */
-const FRUEHER = { Drogerie: 'Supermarkt/Drogerie', 'Essen unterwegs': 'Sonstiges/Essen unterwegs', Tanken: 'Auto/Tanken', Autoversicherung: 'Versicherungen/Auto', 'Handy und Internet': 'Internet', Haushalt: 'Sonstiges/Haushalt', Gesundheit: 'Sonstiges/Gesundheit', Bildung: 'Sonstiges/Bildung', 'Bahn und Bus': 'Sonstiges/Bahn und Bus', 'Verein und Spenden': 'Sadaqa', Spende: 'Sadaqa', Kredite: 'Sonstiges/Kredit' };
+/* ---------- Umzug: Kategorien, die früher anders hießen oder einzeln standen ---------- */
+const FRUEHER = { Drogerie: 'Einkauf', 'Essen unterwegs': 'Sonstiges Persönlich/Essen unterwegs', Tanken: 'Auto/Sprit', 'Auto/Tanken': 'Auto/Sprit', 'Auto/Werkstatt': 'Auto/Reparatur', Autoversicherung: 'Versicherungen/Auto', 'Handy und Internet': 'Internet', Haushalt: 'Sonstiges Haushalt', 'Sonstiges/Haushalt': 'Sonstiges Haushalt', Gesundheit: 'Sonstiges Persönlich/Gesundheit', Bildung: 'Sonstiges Persönlich/Bildung', 'Bahn und Bus': 'Sonstiges Persönlich/Bahn und Bus', 'Verein und Spenden': 'Sadaqa', Kredite: 'Sonstiges Haushalt', 'Sonstiges/Kredit': 'Sonstiges Haushalt', Kleidung: 'Eigenbedarf/Kleidung', Entschuldigung: 'Schulden' };
+const HAUPT_NEU = { Supermarkt: 'Einkauf', Wohnen: 'Wohnung', 'Online-Einkauf': 'Eigenbedarf', Kleidung: 'Eigenbedarf', Sonstiges: 'Sonstiges Persönlich', Spende: 'Sadaqa' };
 function umziehen(S) {
-  const neu = (k) => FRUEHER[k] || String(k).replace(/^Spende\//, 'Sadaqa/');
-  for (const o of [S.regeln, S.einzeln]) Object.keys(o).forEach((k) => { o[k] = neu(o[k]); });
-  [...S.eigene, ...S.manuell].forEach((r) => { r.kat = neu(r.kat); });
+  Object.keys(S.unter).forEach((k) => { const z = HAUPT_NEU[k]; if (z) { S.unter[z] = [...new Set([...(S.unter[z] || []), ...S.unter[k]])]; delete S.unter[k]; } });
+  Object.keys(S.unter).forEach((k) => { S.unter[k] = S.unter[k].filter((u) => !UNTER[k]?.includes(u)); });
+  const neu = (k) => { k = String(k); const { kat, unter } = teile(k); return gibtEs(FRUEHER[k] || voll({ kat: HAUPT_NEU[kat] || kat, unter }), S); };
+  for (const T of [S, S.alt]) { if (!T) continue; for (const o of [T.regeln, T.einzeln]) Object.keys(o || {}).forEach((k) => { o[k] = neu(o[k]); }); (T.eigene || []).forEach((r) => { r.kat = neu(r.kat); }); }
+  S.manuell.forEach((r) => { r.kat = neu(r.kat); });
   // Leere Antworten stammen aus der alten Frage, dort fehlten Kategorien wie Familie: Gemini darf es noch einmal versuchen
   Object.keys(S.gemini).forEach((k) => { const g = S.gemini[k]; if (!g.kat && !g.neu) delete S.gemini[k]; else if (g.kat) g.kat = neu(g.kat); });
-  if (S.unter.Spende) { S.unter.Sadaqa = [...new Set([...(S.unter.Sadaqa || []), ...S.unter.Spende])]; delete S.unter.Spende; }
   const Z = S.zakat; Z.gezahlt.forEach((q) => { q.art = neu(q.art); });
   // Früher überschrieb dein eigener Preis den automatischen
   if (Z.selbst && !Z.eigenPreis.length) { const p = Z.preise[Object.keys(Z.preise).sort().at(-1)]; if (p) Z.eigenPreis = p; else Z.selbst = false; Z.preisTag = ''; }
@@ -734,9 +758,9 @@ const tagKurz = (iso) => iso ? iso.split('-').reverse().join('.') : '';
 const monatsRaster = (ym) => { const [j, m] = ym.split('-').map(Number); return [(new Date(Date.UTC(j, m - 1, 1)).getUTCDay() + 6) % 7, new Date(Date.UTC(j, m, 0)).getUTCDate()]; };
 
 /* ---------- Regel aus einem gesprochenen Satz: „Max Muster ist Online-Kauf“ ---------- */
-const KATWORT = Object.entries({ 'Online-Einkauf': 'Online-Kauf,Onlinekauf,Onlineeinkauf,Online Shopping,Onlineshopping,Internetkauf,Online gekauft', Supermarkt: 'Lebensmittel,Einkaufen,Einkauf,Supermärkte', Sadaqa: 'Spende,Spenden,Sadaka,Almosen', Zakat: 'Zakah,Zakaat,Sakat,Sakkat', Versicherungen: 'Versicherung', Energie: 'Strom,Gas', Wohnen: 'Miete,Wohnung', Internet: 'Handy,Handy und Internet,Telefon', Abos: 'Abo,Abonnement', 'Geschäft': 'eBay-Geschäft,Gewerbe,Business', 'Ämter und Gebühren': 'Amt,Ämter,Behörde,Gebühren,Steuer,Steuern', Bargeld: 'Geldautomat,Geldabhebung,Geldauszahlung,Bar', Familie: 'Eltern,Verwandte', Sonstiges: 'Sonstige,Anderes', 'Versicherungen/Auto': 'Autoversicherung,Kfz-Versicherung', 'Verkäufe': 'Verkauf', [NEUTRAL]: 'Eigenes Konto,Sparkonto,Umbuchungen', 'Sonstiges/Kredit': 'Kredite,Kredit' }).flatMap(([k, w]) => w.split(',').map((x) => [norm(x), k]));
+const KATWORT = Object.entries({ Eigenbedarf: 'Online-Einkauf,Online-Kauf,Onlinekauf,Onlineeinkauf,Online Shopping,Onlineshopping,Internetkauf,Online gekauft,Für mich,Persönlicher Kauf,Persönliches,Eigener Bedarf,Technik', Einkauf: 'Supermarkt,Supermärkte,Lebensmittel,Einkaufen,Einkäufe,Drogerie', Auto: 'Parken', Schulden: 'Schuld,Verschuldung,Geliehen,Geliehenes', Sadaqa: 'Spende,Spenden,Sadaka,Almosen', Zakat: 'Zakah,Zakaat,Sakat,Sakkat', Versicherungen: 'Versicherung', Energie: 'Strom,Gas', Wohnung: 'Wohnen,Miete', Internet: 'Handy,Handy und Internet,Telefon', Abos: 'Abo,Abonnement', 'Geschäft/eBay': 'eBay-Geschäft', 'Geschäft': 'Gewerbe,Business,Geschäftlich,Geschäftliches', 'Ämter und Gebühren': 'Amt,Ämter,Behörde,Gebühren,Steuer,Steuern', Bargeld: 'Geldautomat,Geldabhebung,Geldauszahlung,Bar', Familie: 'Eltern,Verwandte', Frau: 'Ehefrau', 'Sonstiges Persönlich': 'Sonstiges,Sonstige,Anderes', 'Sonstiges Haushalt': 'Haushalt,Möbel,Baumarkt,Kredit,Kredite', 'Auto/Sprit': 'Tanken,Benzin,Diesel,Tankstelle', 'Auto/Reparatur': 'Werkstatt,Reparaturen,Autoreparatur', 'Versicherungen/Auto': 'Autoversicherung,Auto Versicherung,Kfz-Versicherung', 'Verkäufe': 'Verkauf', [NEUTRAL]: 'Eigenes Konto,Sparkonto,Umbuchungen' }).flatMap(([k, w]) => w.split(',').map((x) => [norm(x), k]));
 const FUELLWORT = new Set('ICH WILL MOECHTE DASS DAS DIE DER DEM DEN DES EIN EINE EINEN EINER NEUE NEU REGEL REGELN FUEGE FUEG HINZU HINZUFUEGEN BITTE MACH MACHE MACHST MACHT TU TUE SETZ SETZE PACK PACKE ORDNE ZUORDNEN ZU ZUR ZUM ALS AUF IN INS IM UNTER KATEGORIE IST SIND WAR GEHOERT GEHOEREN KOMMT KOMMEN SOLL SOLLEN SOLLTE WIRD WERDEN ZAEHLT ZAEHLEN IMMER AB JETZT SOFORT KUENFTIG ZUKUNFT DANN WENN FALLS SOBALD STEHT TEXT NAME NAMEN BUCHUNG BUCHUNGEN ZAHLUNG ZAHLUNGEN ALLES ALLE JEDE VON VOM MIT BEI AN FUER ES AUCH UND ODER SOWAS MEIN MEINE MERK MERKE DIR DIESER DIESE EINFACH MAL NUR SEIN GEMINI HALLO HEY OKAY OK ALSO BEISPIEL'.split(' '));
-// Jedes Wort, das eine Kategorie meint. „Kleidung“ allein ist die Kategorie, „Online-Einkauf Kleidung“ die Unterkategorie.
+// Jedes Wort, das eine Kategorie meint. „Auto“ allein ist die Kategorie, „Versicherungen Auto“ die Unterkategorie.
 const katWorte = (S) => pfade(S).flatMap((k) => { const { kat, unter } = teile(k); return unter ? [...[kat, ...KATWORT.filter((x) => x[1] === kat).map((x) => x[0])].map((x) => [norm(x + ' ' + unter), k]), ...(KATEGORIEN.includes(unter) ? [] : [[norm(unter), k]])] : [[norm(k), k]]; }).concat(KATWORT);
 const katVon = (text, S) => { const t = norm(text); return katWorte(S).find(([w]) => w === t)?.[1] || null; };
 const eng = (s) => norm(s).replace(/ /g, '');
@@ -754,6 +778,57 @@ function leseRegel(text, namen, S) {
   const nah = ziel.length > 4 && namen.map((n) => [abstand(ziel, eng(n)), n]).sort((a, b) => a[0] - b[0])[0]; if (nah && nah[0] <= Math.floor(ziel.length * .2)) return { kat: T.k, key: nah[1], name: nah[1] };
   return / (REGEL|IMMER|GEHOERT|GEHOEREN|UNTER|ORDNE) /.test(t) ? { kat: T.k, wort: schoen(w.join(' ')), name: schoen(w.join(' ')) } : null;
 }
+/* ---------- Fragen nach Beträgen: „Wie viel habe ich letzten Monat für Haushalt ausgegeben?“ ---------- */
+// Rechnet die App selbst, denn Gemini kennt nur die Kategorien aus dem Google Sheet. Was sie nicht sicher versteht, ergibt null und geht an Gemini.
+const FRAGT = / (WIE VIEL|WIEVIEL|WIE HOCH) | WAS (HABE|HAB|GEBE|GAB|HAT|HABEN|KOSTET|KOSTEN) .*(AUSGEGEBEN|AUS|BEZAHLT|GEZAHLT|GEKOSTET|KOSTET|KOSTEN|BEKOMMEN|EINGENOMMEN) /;
+const NICHT_SELBST = / (MUSS|DARF|KANN|KOENNTE|SOLL|SOLLTE|WERDE|SPAREN|BUDGET|WARUM|WIESO|MEISTEN|VERGLEICH|MEHR|WENIGER|PROZENT|VERTRAG|VERTRAEGE|UEBRIG|OHNE|AUSSER|NICHT|KOMMT|FAELLIG|ZWISCHEN|TEUERST\w*|GROESST\w*|HOECHST\w*|NAECHST\w*) /;
+const MONATSWORT = ['JANUAR', 'FEBRUAR', 'MAERZ', 'APRIL', 'MAI', 'JUNI', 'JULI', 'AUGUST', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DEZEMBER'], ZAHLWORT = ['ZWEI', 'DREI', 'VIER', 'FUENF', 'SECHS', 'SIEBEN', 'ACHT', 'NEUN', 'ZEHN', 'ELF', 'ZWOELF'];
+const monatLang = (iso) => new Date(iso.slice(0, 7) + '-01T00:00:00Z').toLocaleDateString('de-DE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+// Wonach wird gefragt? Ein ganzer Abschnitt {g}, eine Kategorie {k} oder „Sonstiges“ ohne Abschnitt, dann jedes für sich
+function frageZiele(text, S, namen) {
+  const G = { HAUSHALT: 'Haushalt', PERSOENLICH: 'Persönlich', GESCHAEFTLICH: 'Geschäftlich', DEEN: 'Deen' }, A = '(HAUSHALT|PERSOENLICH|GESCHAEFTLICH|DEEN)', F = '(?:(?:VON|VOM|BEI|BEIM|IM|IN|FUER|FUERS|DAS|DEN|DEM|DER|DIE|UNTER|ZU|ZUM|AUS|ABSCHNITT|KATEGORIE|AUSGABEN) )*';
+  const aus = [], dazu = (z) => { if (!aus.some((a) => a.g === z.g && a.k === z.k)) aus.push(z); return ' | '; }, sonst = (g) => dazu({ k: 'Sonstiges ' + G[g] });
+  let t = norm(text).replace(/([A-Z]{3,})(KOSTEN|AUSGABEN) /g, '$1 ').replace(/ HAUSHALTS\w*/g, ' HAUSHALT').replace(/ PERSOENLICH\w*(?! KAUF)(?= )/g, ' PERSOENLICH').replace(/ GESCHAEFTLICH\w*/g, ' GESCHAEFTLICH').replace(/ (DIN|DIEN|DIENEN|DEAN)(?= )/g, ' DEEN').replace(/ SONSTIG\w*/g, ' SONSTIGES');
+  const wort = [];
+  t = t.replace(new RegExp(` SONSTIGES ${F}${A}((?: (?:UND|ODER) ${F}${A})*) `, 'g'), (m) => { [...m.matchAll(new RegExp(A, 'g'))].forEach((x) => sonst(x[1])); return ' | '; }).replace(new RegExp(` ${A} SONSTIGES `, 'g'), (_, g) => sonst(g));
+  if (t.includes(' SONSTIGES ')) { Object.keys(G).forEach(sonst); t = t.replace(/ SONSTIGES /g, ' | '); }
+  Object.keys(G).forEach((g) => { if (t.includes(` ${g} `)) { dazu({ g: G[g] }); t = t.replaceAll(` ${g} `, ' | '); } });
+  katWorte(S).filter(([, k]) => k !== OFFEN).sort((a, b) => b[0].length - a[0].length).forEach(([w, k]) => {
+    if (!t.includes(w) || (w === ' EBAY ' && !/ (FUER|GESCHAEFT\w*|KATEGORIE) /.test(norm(text)))) return; // „bei eBay“ meint den Laden
+    dazu({ k }); wort.push(w); t = t.replaceAll(w, ' | ');
+  });
+  return namen.some((n) => { const w = norm(n); return w.length > 4 && !wort.includes(w) && norm(text).includes(w); }) ? null : aus.slice(0, 4);
+}
+// Welcher Zeitraum? Ohne Angabe undefined, bei etwas Unklarem null
+function frageZeit(text, stand) {
+  const t = norm(text), erster = stand.slice(0, 7) + '-01', ende = (von) => { const e = plusTage(plusMonate(von, 1), -1); return e > stand ? stand : e; }, monat = (von) => ({ von, bis: ende(von), text: 'im ' + monatLang(von) }), jahr = (j) => ({ von: j + '-01-01', bis: j + '-12-31' > stand ? stand : j + '-12-31', text: 'im Jahr ' + j });
+  if (!MONATSWORT.some((m) => t.includes(` ${m} `)) && / (PRO|JE|IM) MONAT | MONATLICH | (SCHNITT|DURCHSCHNITT|DURCHSCHNITTLICH) /.test(t)) return { schnitt: true };
+  if (/ HEUTE /.test(t)) return { von: stand, bis: stand, text: 'heute' }; if (/ GESTERN /.test(t)) return { von: plusTage(stand, -1), bis: plusTage(stand, -1), text: 'gestern' };
+  const w = t.match(/ (DIESE|DIESER|LETZTE|LETZTER|VORIGE|VORIGER) WOCHE /); if (w) { const mo = plusTage(stand, -((new Date(stand + 'T00:00:00Z').getUTCDay() + 6) % 7)); return w[1].startsWith('DIES') ? { von: mo, bis: stand, text: 'diese Woche' } : { von: plusTage(mo, -7), bis: plusTage(mo, -1), text: 'letzte Woche' }; }
+  const n = t.match(/ LETZTEN (\d+|[A-Z]+) MONATEN? /); if (n) { const z = +n[1] || ZAHLWORT.indexOf(n[1]) + 2; return z > 1 && z < 121 ? { von: plusMonate(erster, 1 - z), bis: stand, text: `seit ${monatLang(plusMonate(erster, 1 - z))}` } : null; }
+  if (/ (LETZTEN|LETZTER|LETZTEM|VORIGEN|VERGANGENEN) MONAT | VORMONAT /.test(t)) return monat(plusMonate(erster, -1)); if (/ (DIESEN|DIESEM|DIESER|AKTUELLEN) MONAT /.test(t)) return monat(erster);
+  const J = +stand.slice(0, 4), jz = t.match(/ (20\d\d) /), M = MONATSWORT.map((m, i) => [t.indexOf(` ${m} `), i + 1]).filter(([p]) => p >= 0).sort((a, b) => a[0] - b[0]);
+  if (M.length) { const iso = ([, m]) => { const v = `${jz ? jz[1] : J}-${String(m).padStart(2, '0')}-01`; return !jz && v > stand ? plusMonate(v, -12) : v; }, a = iso(M[0]); if (a > stand) return null; if (M.length === 1) return / SEIT | AB /.test(t) ? { von: a, bis: stand, text: 'seit ' + monatLang(a) } : monat(a); const b = iso(M[1]); return M.length === 2 && / BIS /.test(t) && a < b ? { von: a, bis: ende(b), text: `von ${monatLang(a)} bis ${monatLang(b)}` } : null; }
+  if (/ (LETZTES|LETZTEN|LETZTEM|VORIGES|VERGANGENES) JAHR | VORJAHR /.test(t)) return jahr(J - 1); if (/ (DIESES|DIESEM) JAHR /.test(t)) return jahr(J); if (jz) return +jz[1] > J ? null : jahr(jz[1]);
+  if (/ (INSGESAMT|BISHER|JEMALS|GESAMTE|GESAMTEN) /.test(t)) return { von: '0000', bis: stand, text: 'insgesamt' };
+  return / (SEIT|BIS|TAG|TAGE|TAGEN|WOCHEN|JAHREN|WOCHENENDE) /.test(t) ? null : undefined;
+}
+// vorher: die letzte Frage dieser Art, damit „und bei Familie?“ oder „und letzten Monat?“ klappt
+function leseFrage(text, S, stand, namen, vorher) {
+  const t = norm(text), weiter = vorher && t.startsWith(' UND '); if ((!FRAGT.test(t) && !weiter) || NICHT_SELBST.test(t)) return null;
+  let ziele = frageZiele(text, S, namen), zeit = frageZeit(text, stand); if (!ziele || zeit === null) return null;
+  if (weiter) { if (!ziele.length && !zeit) return null; if (!ziele.length) ziele = vorher.ziele; zeit ||= vorher.zeit; } if (!ziele.length) return null;
+  return { ziele, zeit: zeit || frageZeit(' DIESEN MONAT ', stand) };
+}
+function rechneFrage({ ziele, zeit }, B, S, stand) {
+  const voll_ = volleMonate(B, stand), teiler = zeit.schnitt ? voll_.length : 1, drin = teiler ? B.filter((b) => zeit.schnitt ? voll_.includes(b.d.slice(0, 7)) : b.d >= zeit.von && b.d <= zeit.bis).map((b) => [b, ordne(b, S)]) : [], G = geordnet(S);
+  const wert = (passt) => { const w = { aus: 0, ein: 0 }; drin.forEach(([b, o]) => { if (!passt(o)) return; if (sorte(b, o, new Set()) === 'ein' || (o.kat === NEUTRAL && b.cent > 0)) w.ein += b.cent; else w.aus -= b.cent; }); return { aus: Math.round(w.aus / (teiler || 1)), ein: Math.round(w.ein / (teiler || 1)) }; };
+  return { text: zeit.schnitt ? 'im Schnitt pro Monat' : zeit.text, monate: zeit.schnitt ? voll_.length : null, unsicher: drin.filter(([, o]) => o.kat === OFFEN).length, ziele: ziele.map(({ g, k }) => {
+    if (g) { const L = G[g].filter((x) => x !== NEUTRAL); return { name: g, ...wert((o) => L.includes(o.kat)), teile: L.map((x) => ({ name: x, ...wert((o) => o.kat === x) })).filter((x) => x.aus || x.ein || x.name === 'Sonstiges ' + g) }; }
+    const { kat, unter } = teile(k), U = unter ? [] : [...new Set(drin.filter(([, o]) => o.kat === kat && o.unter).map(([, o]) => o.unter))]; return { name: katText(k), neutral: kat === NEUTRAL, ...wert((o) => o.kat === kat && (!unter || o.unter === unter)), teile: U.map((u) => ({ name: u, ...wert((o) => o.kat === kat && o.unter === u) })) };
+  }) };
+}
+
 // Gelernt wird beim ersten Mal. Bei der nächsten neuen Buchung fragt die App einmal nach, ab der übernächsten nicht mehr.
 function lernFragen(B, S) {
   return Object.entries(S.lern).flatMap(([key, l]) => { const L = B.filter((b) => b.d > l.d && ordne(b, S).key === key); return !l.ja && L.length === 1 && S.regeln[key] && !S.einzeln[L[0].id] ? [L[0]] : []; });
@@ -1187,6 +1262,70 @@ function maleAlles() {
   const stil = document.documentElement.dataset.stil; document.documentElement.style.setProperty('--strich', KURVE_MALEN[stil] ? strichBild(stil) : 'none'); if (!KURVE_MALEN[stil]) return;
   if (KURVE && $('#kurve') && !laeuft.has('kurve')) zeichne(KURVE); if (MALER.zkurve && $('#zkurve')) maleKurve('zkurve', ...MALER.zkurve); for (const a of ['monate', 'tage', 'saeulen', 'gaben']) if (MALER[a] && !laeuft.has('mal-' + a)) zeigeBalken(a, MALER[a].V, MALER[a].D, 1);
 }
+// Reihenfolge der Kategorien im Auswahlfenster ändern. Braucht bewegung.js (still, DAUER, SANFT) und kern.js (geordnet, imAbschnitt).
+/* ---------- Kategorien verschieben: gedrückt halten, ziehen, loslassen ---------- */
+let HALT = null, ZIEH = null, geradeGezogen = false;
+const ORT = '#blatt .gruppe > .chips', chipListen = () => [...document.querySelectorAll(ORT)], reihen = () => chipListen().map((c) => [c.parentElement.dataset.g, [...c.children].map((e) => e.dataset.w)]);
+// Einnahmen bleiben unter sich, alles andere darf in jeden anderen Abschnitt
+const darfHin = (chip) => { const ein = (c) => c.parentElement.dataset.g === 'Einnahmen', von = ein(chip.parentElement); return chipListen().filter((c) => ein(c) === von); };
+// Umstellen, und alles andere rutscht sichtbar an seinen neuen Platz
+function rutsche(chip, tu) {
+  const L = [...document.querySelectorAll(`#blatt .gruppe > legend, ${ORT} > .chip, #genauer`)].filter((e) => e !== chip), vor = L.map((e) => e.getBoundingClientRect()); tu(); if (still()) return;
+  L.forEach((e, i) => { e.getAnimations().filter((a) => a.id === 'rutsch').forEach((a) => a.cancel()); const n = e.getBoundingClientRect(), x = vor[i].left - n.left, y = vor[i].top - n.top; if (Math.abs(x) + Math.abs(y) > 1) e.animate({ translate: [`${x}px ${y}px`, '0 0'] }, { duration: DAUER.klein, easing: SANFT, id: 'rutsch' }); });
+}
+function ziehLos() {
+  clearTimeout(HALT.uhr); const { chip, x, y } = HALT, r = chip.getBoundingClientRect(); ZIEH = { chip, x, y, dx: x - r.left - r.width / 2, dy: y - r.top - r.height / 2, vorher: reihen(), zuletzt: null }; HALT = null;
+  chip.classList.add('zieht'); navigator.vibrate?.(12); ziehRolle();
+}
+function ziehFolge() {
+  const { chip, x, y, dx, dy } = ZIEH; chip.style.translate = 'none'; const r = chip.getBoundingClientRect();
+  chip.style.translate = `${x - dx - r.left - r.width / 2}px ${y - dy - r.top - r.height / 2}px`;
+}
+function ziehSuche() {
+  const { chip, x, y } = ZIEH, c = darfHin(chip).find((l) => { const r = l.getBoundingClientRect(); return y >= r.top - 4 && y <= r.bottom + 4; }); if (!c) return;
+  // Gerechnet wird mit dem festen Platz, nicht mit dem, was gerade noch rutscht
+  const R = c.getBoundingClientRect(), platz = (e) => ({ l: R.left + e.offsetLeft - c.offsetLeft, t: R.top + e.offsetTop - c.offsetTop, b: e.offsetWidth, h: e.offsetHeight }), andere = [...c.children].filter((e) => e !== chip);
+  const auf = andere.find((e) => { const p = platz(e); return x >= p.l && x <= p.l + p.b && y >= p.t && y <= p.t + p.h; });
+  if (auf) { if (auf === ZIEH.zuletzt) return; ZIEH.zuletzt = auf; const danach = chip.parentElement === c && chip.compareDocumentPosition(auf) & 4; return rutsche(chip, () => danach ? auf.after(chip) : auf.before(chip)); }
+  ZIEH.zuletzt = null; const e = andere.at(-1), p = e && platz(e), hinten = !p || y > p.t + p.h || (y >= p.t && x > p.l + p.b);
+  if (c.lastElementChild !== chip && (hinten || chip.parentElement !== c)) rutsche(chip, () => c.append(chip));
+}
+// Läuft mit, solange gezogen wird. Am oberen und unteren Rand rollt das Fenster von selbst weiter.
+function ziehRolle() {
+  if (!ZIEH) return; if (!ZIEH.chip.isConnected) { ZIEH = null; return; }
+  const d = $('#blatt'), r = d.getBoundingClientRect(), rand = 72, oben = r.top + rand - ZIEH.y, unten = ZIEH.y - Math.min(r.bottom, innerHeight) + rand;
+  if (oben > 0) d.scrollTop -= Math.min(rand, oben) / 6; else if (unten > 0) d.scrollTop += Math.min(rand, unten) / 6;
+  ziehSuche(); ziehFolge(); requestAnimationFrame(ziehRolle);
+}
+function ziehEnde(gilt) {
+  clearTimeout(HALT?.uhr); HALT = null; if (!ZIEH) return; const { chip, vorher } = ZIEH, t = chip.getBoundingClientRect(); ZIEH = null; geradeGezogen = true; setTimeout(() => { geradeGezogen = false; }, 80);
+  if (!gilt) rutsche(chip, () => vorher.forEach(([, L], i) => L.forEach((k) => chipListen()[i].append(document.querySelector(`${ORT} > [data-w="${k}"]`)))));
+  chip.classList.remove('zieht'); chip.style.translate = ''; const n = chip.getBoundingClientRect(), dx = t.left + t.width / 2 - n.left - n.width / 2, dy = t.top + t.height / 2 - n.top - n.height / 2;
+  if (!still()) chip.animate({ translate: [`${dx}px ${dy}px`, '0 0'] }, { duration: DAUER.klein, easing: SANFT, id: 'rutsch' });
+  if (gilt && JSON.stringify(vorher) !== JSON.stringify(reihen())) ordnungMerken(chip);
+}
+function ordnungMerken(chip) {
+  chip.textContent = imAbschnitt(chip.dataset.w, chip.closest('.gruppe').dataset.g);
+  const an = document.querySelector(`${ORT} > [aria-pressed=true]`), g = $('#genauer'); if (an && g && g.parentElement !== an.closest('.gruppe')) rutsche(chip, () => an.closest('.gruppe').append(g));
+  S.ordnung = { ...S.ordnung, ...Object.fromEntries(reihen()) }; if (JSON.stringify(geordnet(S)) === JSON.stringify(geordnet())) S.ordnung = {};
+  $('#meldung').classList.add('weg'); neu();
+}
+document.addEventListener('pointerdown', (e) => { geradeGezogen = false; const chip = e.button === 0 && e.isPrimary && e.target.closest?.(ORT + ' > .chip'); if (chip) HALT = { chip, x: e.clientX, y: e.clientY, uhr: setTimeout(ziehLos, 350) }; });
+document.addEventListener('pointermove', (e) => {
+  if (ZIEH) { if (e.pointerType === 'mouse' && !e.buttons) return ziehEnde(true); ZIEH.x = e.clientX; ZIEH.y = e.clientY; return; }
+  if (!HALT || Math.hypot(e.clientX - HALT.x, e.clientY - HALT.y) < 8) return;
+  if (e.pointerType === 'mouse') { ziehLos(); ZIEH.x = e.clientX; ZIEH.y = e.clientY; } else ziehEnde(false); // Finger bewegt sich vor dem Halten: das ist Scrollen
+});
+document.addEventListener('pointerup', () => ziehEnde(true)); document.addEventListener('pointercancel', () => ziehEnde(false));
+document.getElementById('blatt').addEventListener('touchmove', (e) => { if (ZIEH) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (ZIEH || HALT) e.preventDefault(); });
+addEventListener('click', (e) => { if (geradeGezogen) { geradeGezogen = false; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('keydown', (e) => {
+  if (ZIEH && e.key === 'Escape') { e.preventDefault(); return ziehEnde(false); }
+  const chip = e.shiftKey && /^Arrow(Left|Right)$/.test(e.key) && e.target.closest?.(ORT + ' > .chip'); if (!chip) return; e.preventDefault();
+  const vor = e.key === 'ArrowLeft', n = vor ? chip.previousElementSibling : chip.nextElementSibling, L = darfHin(chip), c = L[L.indexOf(chip.parentElement) + (vor ? -1 : 1)]; if (!n && !c) return;
+  rutsche(null, () => n ? (vor ? n.before(chip) : n.after(chip)) : vor ? c.append(chip) : c.prepend(chip)); ordnungMerken(chip); chip.focus();
+});
 </script>
 <script id="beispiel">
 // Datenanschluss der echten App. Steht dort, wo in der Vorschau beispiel.js steht.
@@ -1198,8 +1337,8 @@ let BUCHUNGEN = [], STAND = heute();
 
 /* ---------- Umrechnen (ohne Verbindung, getestet in anschluss.test.js) ---------- */
 const inCent = (e) => Math.round((Number(e) || 0) * 100), istTag = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
-const SHEET_KAT = { Wohnen: 'Wohnen', Energie: 'Energie', 'Internet & Handy': 'Internet', Versicherungen: 'Versicherungen', 'Mobilität': 'Auto', 'Abos & Mitgliedschaften': 'Abos', Kredite: 'Sonstiges/Kredit',
-  'Lebensmittel & Drogerie': 'Supermarkt', 'Freizeit & Essen': 'Sonstiges/Essen unterwegs', Kleidung: 'Kleidung', 'eBay-Geschäft': 'Geschäft', 'Sparen & Umbuchungen': NEUTRAL, Sonstiges: 'Sonstiges' };
+const SHEET_KAT = { Wohnen: 'Wohnung', Energie: 'Energie', 'Internet & Handy': 'Internet', Versicherungen: 'Versicherungen', 'Mobilität': 'Auto', 'Abos & Mitgliedschaften': 'Abos', Kredite: 'Sonstiges Haushalt',
+  'Lebensmittel & Drogerie': 'Einkauf', 'Freizeit & Essen': 'Sonstiges Persönlich/Essen unterwegs', Kleidung: 'Eigenbedarf/Kleidung', 'eBay-Geschäft': 'Geschäft', 'Sparen & Umbuchungen': NEUTRAL, Sonstiges: 'Sonstiges Persönlich' };
 const katAus = (k, cent) => cent > 0 ? { Einkommen: 'Gehalt', 'eBay-Geschäft': 'Verkäufe', Sonstiges: 'Sonstige Einnahmen' }[k] || SHEET_KAT[k] || null : SHEET_KAT[k] || null;
 // Der Server schickt keine Nummern mit. Die Kennung entsteht aus dem Inhalt, damit eine Korrektur auch morgen noch an derselben Buchung hängt.
 function kurzwert(s) { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
@@ -1215,7 +1354,7 @@ function verknuepfe(V, SV) {
   return L;
 }
 const ALLTAG = /^(alltag|variable ausgaben|lebensmittel)/i;
-const NUR_APP = ['regeln', 'eigene', 'einzeln', 'vertrag', 'manuell', 'gemini', 'geminiAn', 'schwelle', 'wert', 'brutto', 'unter', 'lern', 'zakat', 'neustart'];
+const NUR_APP = ['regeln', 'eigene', 'einzeln', 'vertrag', 'manuell', 'gemini', 'geminiAn', 'schwelle', 'wert', 'brutto', 'unter', 'ordnung', 'lern', 'zakat', 'neustart'];
 // Kontostand, den die kleine Ergänzung im Google Sheet (Kontostand.gs) mitschickt. Ohne sie bleibt alles wie bisher.
 const bankStand = (e) => { const k = e?.bank?.kontostand; return k && Number.isInteger(k.cent) && istTag(k.d) ? { cent: k.cent, d: k.d } : null; };
 // Der Teil deines Standes, den auch der Server kennt. mitApp: der Server kann zusätzlich alles andere speichern (speichereApp).
@@ -1264,7 +1403,7 @@ function vereine(hier, dort) {
   Object.entries(hier).forEach(([k, v]) => { const b = passt[k]; aus[k] = Array.isArray(v) ? [...b, ...v.filter((x) => !b.some((y) => kenn(y) === kenn(x)))] : k === 'zakat' ? vereine(v, b) : v && typeof v === 'object' ? { ...v, ...b } : b; });
   return aus;
 }
-// Frage an Gemini nach unbekannten Namen. Der Server erlaubt 500 Zeichen, deshalb höchstens JE_FRAGE Namen und nur die Kategorien, die ein Name verraten kann.
+// Frage an Gemini nach unbekannten Namen. Die Wörter hier versteht Gemini am besten, katVon macht daraus die Kategorie. Der Server erlaubt 500 Zeichen, deshalb höchstens JE_FRAGE Namen und nur die Kategorien, die ein Name verraten kann.
 const JE_FRAGE = 6, FUER_KI = 'Supermarkt, Auto, Tanken, Versicherungen, Wohnen, Energie, Internet, Abos, Online-Einkauf, Kleidung, Geschäft, Ämter und Gebühren, Familie, Sadaqa, Gesundheit, Essen unterwegs, Reisen, Bildung, Sonstiges';
 const frageText = (N) => 'Ordne Zahlungsempfänger zu. Kategorien: ' + FUER_KI + '. Antworte nur: Nummer=Kategorie=Prozent sicher, Nummer=… ' + N.map((n, i) => `${i + 1}: ${n.slice(0, 28)}`).join('; ');
 function leseAntwort(N, text) {
@@ -1273,7 +1412,7 @@ function leseAntwort(N, text) {
   return aus;
 }
 // Einen frei gesprochenen Regelsatz, den die App allein nicht versteht, zerlegt Gemini in Name und Kategorie
-const regelFrage = (satz) => 'Der Satz legt eine Regel für Kontobuchungen fest. Kategorien: ' + FUER_KI + ', Zakat, Bargeld. Antworte nur mit Name=Kategorie. Ist es keine Regel, antworte nur 0. Satz: ' + satz.slice(0, 140);
+const regelFrage = (satz) => 'Der Satz legt eine Regel für Kontobuchungen fest. Kategorien: ' + FUER_KI + ', Zakat, Bargeld, Frau, Schulden. Antworte nur mit Name=Kategorie. Ist es keine Regel, antworte nur 0. Satz: ' + satz.slice(0, 110);
 function leseRegelAntwort(text, namen, S) {
   const m = /^\s*["„]?([^=\n]{2,60}?)["“]?\s*=\s*([^=\n.]{3,40})/.exec(String(text)), kat = m && katVon(m[2], S); if (!kat) return null;
   const gleich = namen.find((n) => eng(n) === eng(m[1])); return gleich ? { kat, key: gleich, name: gleich } : norm(m[1]).trim().length > 1 ? { kat, wort: m[1].trim(), name: m[1].trim() } : null;
@@ -1409,7 +1548,7 @@ const APP = (() => {
   const kiAn = () => !!einst_().gemini && einst_().benachrichtigung?.fragen !== false, geraet = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []).filter((v) => /^de([-_]|$)/i.test(v.lang));
   const stimmen = () => [['auto', 'Automatisch, beste auf diesem Gerät'], ...GEMINI_STIMMEN, ...geraet().map((v) => [v.name, v.name])];
   if ('speechSynthesis' in window) speechSynthesis.getVoices(); // stößt das Laden der Stimmen an
-  let verlauf_ = [], vorschlaege = [], hoerer = null, ton = null, nr = 0;
+  let verlauf_ = [], gerechnet = null, vorschlaege = [], hoerer = null, ton = null, nr = 0;
   const status = (t) => { const s = $('#ki-status'); if (s) s.textContent = t; }, stoppTaste = (an) => { const s = $('#ki-stopp'); if (s) s.hidden = !an; };
   function ruhe() { nr++; try { speechSynthesis.cancel(); } catch { /* keine Sprachausgabe */ } ton?.pause(); ton = null; stoppTaste(false); }
   function sprich(text, audio) {
@@ -1420,13 +1559,14 @@ const APP = (() => {
     u.lang = v?.lang || 'de-DE'; if (v) u.voice = v; u.rate = S.design.tempo; u.onstart = () => n === nr && stoppTaste(true); u.onend = u.onerror = ende; speechSynthesis.speak(u);
   }
   function blattFrage() {
-    const bsp = ['Was habe ich ausgegeben?', 'Was war am teuersten?', 'Lidl ist immer Supermarkt'];
-    blatt(kopf('Frag dein Cockpit', kiAn() ? '<p>Frag etwas oder sag eine Regel, zum Beispiel „Lidl ist immer Supermarkt“. Regeln gelten sofort. Gemini kann sich irren.</p>' : '<p>Gemini ist aus oder noch nicht verbunden. Seiten öffnen und Regeln sagen geht trotzdem.</p>') + `<form id="kform" class="blatt" novalidate><label class="feld"><span>Deine Frage oder Regel</span><input name="frage" maxlength="500" autocomplete="off" enterkeyhint="send" ${Hoerer ? '' : 'autofocus'}><span class="fehler" hidden></span></label><div class="chips"><button class="knopf haupt">Fragen</button>${Hoerer ? '<button type="button" class="knopf" id="ki-mikro" data-tu="hoeren">Sprechen</button>' : ''}<button type="button" class="knopf" id="ki-stopp" data-tu="ruhe" hidden>Stopp</button></div><p class="leise" id="ki-status" role="status"></p></form><div id="ki-antwort" class="frage" aria-live="polite"></div><div class="chips">${bsp.map((b) => `<button class="chip" data-tu="beispiel">${b}</button>`).join('')}</div>`);
+    const bsp = ['Wie viel für Haushalt?', 'Was habe ich ausgegeben?', 'Was war am teuersten?', 'Lidl ist immer Einkauf'];
+    blatt(kopf('Frag dein Cockpit', kiAn() ? '<p>Frag etwas oder sag eine Regel, zum Beispiel „Lidl ist immer Einkauf“. Regeln gelten sofort. Gemini kann sich irren.</p>' : '<p>Gemini ist aus oder noch nicht verbunden. Seiten öffnen, Regeln sagen und nach Kategorien fragen geht trotzdem.</p>') + `<form id="kform" class="blatt" novalidate><label class="feld"><span>Deine Frage oder Regel</span><input name="frage" maxlength="500" autocomplete="off" enterkeyhint="send" ${Hoerer ? '' : 'autofocus'}><span class="fehler" hidden></span></label><div class="chips"><button class="knopf haupt">Fragen</button>${Hoerer ? '<button type="button" class="knopf" id="ki-mikro" data-tu="hoeren">Sprechen</button>' : ''}<button type="button" class="knopf" id="ki-stopp" data-tu="ruhe" hidden>Stopp</button></div><p class="leise" id="ki-status" role="status"></p></form><div id="ki-antwort" class="frage" aria-live="polite"></div><div class="chips">${bsp.map((b) => `<button class="chip" data-tu="beispiel">${b}</button>`).join('')}</div>`);
   }
   async function frag(text, laut) {
     text = text.trim(); ruhe(); const seite = /\b(zeig|öffne|oeffne|geh|gehe)\b/i.test(text) && Object.keys(SEITEN).find((k) => norm(text).includes(norm(SEITEN[k][0])));
     if (seite) return geheZu(seite); if (!text) return;
-    const namen = namenListe(), regel = leseRegel(text, namen, S); if (regel) return regelGesagt(regel, laut);
+    const namen = namenListe(), f = leseFrage(text, S, STAND, namen, gerechnet); gerechnet = f; if (f) return antworte(text, f, laut);
+    const regel = leseRegel(text, namen, S); if (regel) return regelGesagt(regel, laut);
     if (!kiAn()) return status('Gemini ist aus. Schalte es in den Einstellungen ein.');
     const n = nr; status('Gemini denkt nach …'); $('#ki-antwort').replaceChildren(); vorschlaege = [];
     try {
@@ -1435,6 +1575,19 @@ const APP = (() => {
       verlauf_ = [...verlauf_, { f: text, a: t }].slice(-3); vorschlaege = (a?.aktionen || []).filter((x) => ['zuordnen', 'aendereVertrag', 'speichereGeplant'].includes(x.fn)).slice(0, 3); status('');
       $('#ki-antwort').innerHTML = `<p>${h(t)}</p>` + vorschlaege.map((x, i) => `<div class="frage" id="ki-${i}"><div><strong>${h(x.titel)}</strong><p class="leise">${h(x.detail)}</p></div><div class="chips"><button class="knopf haupt" data-tu="kija" data-w="${i}">Ja</button><button class="knopf" data-tu="kinein" data-w="${i}">Nein</button></div></div>`).join(''); if (laut) sprich(t, a?.audio);
     } catch (e) { status(e.message); }
+  }
+  // Beträge zu Kategorien rechnet die App selbst: genau, auch offline, und jedes „Sonstiges“ für sich
+  function antworte(text, f, laut) {
+    const A = rechneFrage(f, BUCHUNGEN, S, STAND), wann = A.text, satz = (z) => {
+      if (z.neutral) return `Umgebucht hast du ${wann} ${eur(z.aus)}. Das zählt nicht als Ausgabe.`; if (!z.aus && !z.ein) return `Bei ${z.name} war ${wann} nichts.`;
+      const rein = z.ein ? `${eur(z.ein)} bekommen` : ''; if (z.aus < 0) return `Bei ${z.name} kam ${wann} unterm Strich ${eur(-z.aus)} zurück.${rein ? ` Dazu hast du ${rein}.` : ''}`;
+      return z.aus ? `Für ${z.name} hast du ${wann} ${eur(z.aus)} ausgegeben${rein ? ` und ${rein}` : ''}.` : `Bei ${z.name} hast du ${wann} ${rein}.`;
+    };
+    if (A.monate === 0) A.ziele = []; const teil = (x) => `<li><div class="zeile"><span class="mitte">${h(x.name)}${x.ein ? `<small>bekommen ${eur(x.ein)}</small>` : ''}</span><span class="rechts zahl">${eur(x.aus)}</span></div></li>`;
+    const saetze = A.ziele.length ? A.ziele.map((z) => { const r = z.teile.find((x) => x.name.startsWith('Sonstiges ')); return satz(z) + (r?.aus > 0 ? ` Davon ${r.name}: ${eur(r.aus)}.` : ''); }) : ['Dafür gibt es noch keinen vollen Monat.'];
+    status(''); $('#ki-antwort').innerHTML = (A.ziele.length ? A.ziele.map((z) => `<div><p><strong>${h(satz(z))}</strong></p>${z.teile.length ? `<ul class="liste">${z.teile.sort((a, b) => b.aus - a.aus).map(teil).join('')}</ul>` : ''}</div>`).join('') : `<p>${saetze[0]}</p>`)
+      + `<p class="leise">Genau aus deinen Buchungen gerechnet, nicht von Gemini.${A.unsicher ? ` ${zahl(A.unsicher, 'Buchung ist', 'Buchungen sind')} in dieser Zeit noch unsicher und nicht dabei.` : ''}</p>`;
+    verlauf_ = [...verlauf_, { f: text, a: saetze.join(' ') }].slice(-3); if (laut) sprich(saetze.join(' '));
   }
   const namenListe = () => [...new Set(BUCHUNGEN.filter((b) => !erkenne(b).namenlos).map((b) => ordne(b, S).key))];
   // Die Regel gilt sofort, das Fenster bleibt offen und zeigt, was verstanden wurde
@@ -1615,7 +1768,7 @@ const SEITE = {
     const kats = katListe().map(([k]) => k), extra = Z.kat && !kats.includes(Z.kat) ? [Z.kat] : [], w = W.M;
     return `<div class="titel"><h1>Buchungen</h1><p>Tippe auf eine Buchung, wenn die Kategorie nicht stimmt.</p></div>
     <div class="spalten"><div class="breit"><section class="karte"><header>${monatswahl()}</header><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', Z.kat ? w.kat[Z.kat] || 0 : w.fix + w.vari)}</span><p class="leise">${Z.kat ? h(Z.kat) + ' in diesem Monat' : 'in diesem Monat ausgegeben'}</p>${Z.kat ? davon() : ''}</div>
-      <div class="zwei"><label class="feld"><span>Suchen</span><input id="suche" type="search" value="${h(Z.suche)}" autocomplete="off"></label><label class="feld"><span>Kategorie</span><select id="kat"><option value="">Alle</option>${[...kats, ...extra].map((k) => `<option ${k === Z.kat ? 'selected' : ''}>${h(k)}</option>`).join('')}</select></label></div><div id="treffer">${treffer()}</div></section></div>
+      <div class="zwei"><label class="feld"><span>Suchen</span><input id="suche" type="search" value="${h(Z.suche)}" autocomplete="off"></label><label class="feld"><span>Kategorie</span><select id="kat"><option value="">Alle</option>${[...kats, ...extra].includes(OFFEN) ? `<option ${Z.kat === OFFEN ? 'selected' : ''}>${OFFEN}</option>` : ''}${wahlKat(Z.kat, [...kats, ...extra], (L) => L)}</select></label></div><div id="treffer">${treffer()}</div></section></div>
     <div class="schmal zuerst">${lernKarte()}${offenKarte()}${antwortKarte()}${geplantKarte()}</div></div>`;
   },
   vertraege() {
@@ -1632,8 +1785,8 @@ const SEITE = {
     const muster = {}; [...HAENDLER, ...ALLGEMEIN].forEach((x) => (muster[x.kat] ||= []).push(x.name ? schoen(x.wort) : x.wort.toLowerCase().replace(/ae/g, 'ä').replace(/oe/g, 'ö')));
     return `<div class="titel"><h1>Zuordnung</h1><p>Zuerst zählt, was du festlegst. Dann der Händlername, und nur beim Rest fragt die App Gemini.</p></div>
     <div class="spalten"><div class="breit"><section class="karte"><div><span class="gross mittel zahl" id="gross">${zaehlt('gross', Math.floor((q.liste + q.gemini) / (BUCHUNGEN.length || 1) * 100), 'p')}</span><p>der Buchungen automatisch zugeordnet</p></div><ul class="liste">${teil('liste', 'Am Händlernamen erkannt', 'Lidl, Aral, HUK und viele mehr')}${teil('gemini', 'Von Gemini zugeordnet', 'unbekannte Namen')}${teil('du', 'Von dir festgelegt', 'deine Regeln und Korrekturen')}${teil('offen', 'Unsicher', 'wartet auf dich')}</ul></section>
-      <section class="karte"><h2>Deine Regeln und Antworten</h2>${regeln.length ? `<ul class="liste">${regeln.slice(0, 12 * (Z.regelnviel || 1)).map(antwortZeile).join('')}</ul>${regeln.length > 12 * (Z.regelnviel || 1) ? '<button class="knopf" data-tu="mehrregeln">Weitere zeigen</button>' : ''}` : '<p>Noch keine. Sobald du die Kategorie eines Ladens änderst, steht sie hier.</p>'}<div class="chips"><button class="knopf" data-tu="regelneu">Eigene Regel anlegen</button>${nullTaste('zuordnung', 'Alle zurücksetzen')}</div>${S.alt ? `<div class="frage"><p>Deine früheren Zuordnungen sind gesichert: ${zahl(ZUORDNUNG.slice(0, 3).reduce((n, k) => n + Object.keys(S.alt[k] || {}).length, 0), 'Eintrag', 'Einträge')}.</p><button class="knopf" data-tu="altholen">Zurückholen</button></div>` : ''}${APP ? '<p class="leise">Oder sag sie über das Mikrofon oben: „Lidl ist immer Supermarkt“.</p>' : ''}</section></div>
-    <div class="neben"><section class="karte"><h2>Unterkategorien</h2><ul class="liste">${KATEGORIEN.filter((k) => UNTER[k] || S.unter[k]?.length).map((k) => `<li style="padding:12px 0"><strong style="color:var(--text);font-weight:500">${k}</strong><p class="leise">${(UNTER[k] || []).join(', ')}</p>${(S.unter[k] || []).map((u) => `<div class="zeile" data-flip="u:${h(k + u)}"><span>${h(u)}</span><button class="knopf blank" data-tu="unterweg" data-k="${k}" data-w="${h(u)}" aria-label="Unterkategorie ${h(u)} löschen">Löschen</button></div>`).join('')}</li>`).join('')}</ul><button class="knopf" data-tu="unterneu">Unterkategorie anlegen</button></section></div>
+      <section class="karte"><h2>Deine Regeln und Antworten</h2>${regeln.length ? `<ul class="liste">${regeln.slice(0, 12 * (Z.regelnviel || 1)).map(antwortZeile).join('')}</ul>${regeln.length > 12 * (Z.regelnviel || 1) ? '<button class="knopf" data-tu="mehrregeln">Weitere zeigen</button>' : ''}` : '<p>Noch keine. Sobald du die Kategorie eines Ladens änderst, steht sie hier.</p>'}<div class="chips"><button class="knopf" data-tu="regelneu">Eigene Regel anlegen</button>${nullTaste('zuordnung', 'Alle zurücksetzen')}</div>${S.alt ? `<div class="frage"><p>Deine früheren Zuordnungen sind gesichert: ${zahl(ZUORDNUNG.slice(0, 3).reduce((n, k) => n + Object.keys(S.alt[k] || {}).length, 0), 'Eintrag', 'Einträge')}.</p><button class="knopf" data-tu="altholen">Zurückholen</button></div>` : ''}${APP ? '<p class="leise">Oder sag sie über das Mikrofon oben: „Lidl ist immer Einkauf“.</p>' : ''}</section></div>
+    <div class="neben"><section class="karte"><h2>Unterkategorien</h2><ul class="liste">${KATEGORIEN.filter((k) => UNTER[k] || S.unter[k]?.length).map((k) => `<li style="padding:12px 0"><strong style="color:var(--text);font-weight:500">${k}</strong><p class="leise">${(UNTER[k] || []).join(', ')}</p>${(S.unter[k] || []).map((u) => `<div class="zeile" data-flip="u:${h(k + u)}"><span>${h(u)}</span><button class="knopf blank" data-tu="unterweg" data-k="${k}" data-w="${h(u)}" aria-label="Unterkategorie ${h(u)} löschen">Löschen</button></div>`).join('')}</li>`).join('')}</ul><button class="knopf" data-tu="unterneu">Eigene anlegen</button><p class="leise">Die Reihenfolge der Kategorien änderst du in der Auswahl bei einer Buchung: gedrückt halten und verschieben.</p>${nullTaste('ordnung', 'Reihenfolge zurücksetzen')}</section></div>
     <div class="schmal"><section class="karte"><button class="schalter" role="switch" id="gemini" aria-checked="${S.geminiAn}" data-tu="gemini"><span><strong>Gemini fragen</strong><br><span class="leise">${APP ? 'Bei Namen, die die App nicht kennt' : 'In dieser Vorschau sind die Antworten nachgestellt'}</span></span><i></i></button>
       ${S.geminiAn ? `<fieldset><legend>Wann soll Gemini lieber dich fragen?</legend><div class="wahl">${[[60, 'Selten'], [75, 'Normal'], [90, 'Oft']].map(([w, n]) => `<button id="s-${w}" data-tu="schwelle" data-w="${w}" aria-pressed="${S.schwelle === w}">${n}</button>`).join('')}</div></fieldset><p class="leise">Unter ${S.schwelle} % Sicherheit landet eine Buchung bei „Unsicher“.</p>` : ''}${nullTaste('gemini')}</section>
       <section class="karte"><h2>Buchungstext ausprobieren</h2><label class="feld"><span>Text aus dem Kontoauszug</span><input id="probe" value="${h(Z.probe)}" autocomplete="off"></label><p id="ergebnis" aria-live="polite">${probe()}</p></section>
@@ -1678,8 +1831,8 @@ function fristenKarte(V = aktive()) {
   return `<section class="karte"><h2>Kündigungsfristen</h2>${F.length ? `<ul class="liste">${F.map((v) => { const t = tageBis(v.bis); return `<li><button class="zeile" data-tu="vertrag" data-w="${h(v.key)}"><span class="mitte"><strong>${h(v.name)}</strong><small class="${t >= 0 && t <= S.design.tage ? 'plus' : ''}">${t < 0 ? 'Frist ist vorbei, trag die neue ein' : t === 0 ? 'heute ist der letzte Tag' : 'noch ' + zahl(t, 'Tag', 'Tage')}</small></span><span class="rechts zahl">${datum(v.bis, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span></button></li>`; }).join('')}</ul>` : '<p>Öffne einen Vertrag und trag ein, bis wann du kündigen kannst. Dann warnt dich die App rechtzeitig.</p>'}</section>`;
 }
 const geplantKarte = () => { const G = [...S.geplant].sort((a, b) => a.d < b.d ? -1 : 1); return `<section class="karte"><h2>Geplante Ausgaben</h2>${G.length ? `<ul class="liste">${G.map((g) => `<li data-flip="${g.id}"><div class="zeile"><span class="mitte"><strong>${h(g.text)}</strong><small>${g.d > STAND ? datum(g.d) : 'war am ' + datum(g.d)}, ${eur(g.cent)}${g.da ? ', Abbuchung gefunden' : ''}</small></span><button class="knopf blank" data-tu="geplantweg" data-w="${g.id}" aria-label="${h(g.text)} löschen">Löschen</button></div></li>`).join('')}</ul>` : '<p>Kommt bald etwas Größeres, zum Beispiel Winterreifen? Trag es ein, dann rechnet die App es mit.</p>'}<button class="knopf" data-tu="geplant">Ausgabe planen</button></section>`; };
-// Startwerte: die echten Fixkosten einzeln. Wohnen und Energie stehen auf null, weil dort die neue Wohnung hinkommt.
-const rechnerStand = () => S.rechner || { netto: W.gehalt.schnitt, posten: [{ name: 'Warmmiete', cent: 0 }, { name: 'Strom und Gas', cent: 0 }, ...aktive().filter((v) => !['Wohnen', 'Energie'].includes(v.kat)).map((v) => ({ name: v.name, cent: imMonat(v) })), { name: 'Alltag', cent: schnitt(BUCHUNGEN, S, W.V, STAND).vari, alltag: true }] };
+// Startwerte: die echten Fixkosten einzeln. Wohnung und Energie stehen auf null, weil dort die neue Wohnung hinkommt.
+const rechnerStand = () => S.rechner || { netto: W.gehalt.schnitt, posten: [{ name: 'Warmmiete', cent: 0 }, { name: 'Strom und Gas', cent: 0 }, ...aktive().filter((v) => !['Wohnung', 'Energie'].includes(v.kat)).map((v) => ({ name: v.name, cent: imMonat(v) })), { name: 'Alltag', cent: schnitt(BUCHUNGEN, S, W.V, STAND).vari, alltag: true }] };
 const feldEuro = (c) => c ? (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 }) : '';
 function rechnerErgebnis() {
   const R = rechnerStand(), fix = summe(R.posten.filter((p) => !p.alltag), (p) => p.cent), all = summe(R.posten.filter((p) => p.alltag), (p) => p.cent), rest = R.netto - fix - all, heute = vertragsSumme(W.V), um = fix - heute;
@@ -1699,7 +1852,7 @@ function fixDiagramm() {
   return `<div id="lies-ftag">${liesTag(an)}</div><div class="tage" id="tage">${malt('tage', Array.from({ length: 31 }, (_, i) => hoch(i)), { an })}<div class="spur" data-g="left|spur" style="left:${an / 31 * 100}%"></div>${Array.from({ length: 31 }, (_, i) => `<span class="${i === an ? 'an' : ''} ${T[i]?.some((x) => x.offen) ? 'offen' : ''}">${je[i] > 0 ? `<i data-g="height|t:${i}" style="--h:${hoch(i)}px;--p:${(je[i] / max).toFixed(3)}"><b class="z"></b></i>` : ''}${[0, 9, 19, 29].includes(i) ? `<small>${i + 1}.</small>` : ''}</span>`).join('')}<input type="range" id="ftag" min="0" max="${T.length - 1}" value="${an}" aria-label="Tag im Monat" aria-valuetext="${h(tagText(an))}"></div>`;
 }
 function zeigeFixTag(i) { Z.ftag = { m: Z.monat, i }; $('#ftag').value = i; $('#ftag').setAttribute('aria-valuetext', tagText(i)); $('#lies-ftag').innerHTML = liesTag(i); $('#tage .spur').style.left = i / 31 * 100 + '%'; document.querySelectorAll('#tage span').forEach((s, n) => s.classList.toggle('an', n === i)); if (MALER.tage) { MALER.tage.D.an = i; zeigeBalken('tage', MALER.tage.V, MALER.tage.D, 1); } }
-const eintragen = [['Wohnen', 'Wohnkosten'], ['Energie', 'Energiekosten'], ['Versicherungen', 'Versicherung'], ['Sonstiges', 'Etwas anderes']];
+const eintragen = [['Wohnung', 'Wohnkosten'], ['Energie', 'Energiekosten'], ['Versicherungen', 'Versicherung'], ['Sonstiges Haushalt', 'Etwas anderes']];
 // Steht im selben Bereich schon etwas, könnte es doppelt zählen
 const schonDa = (kat) => { const L = aktive().filter((v) => v.kat === teile(kat).kat); return L.length ? `Schon dabei: ${L.map((v) => h(v.name) + ' ' + eur(v.betrag)).join(', ')}. Trag nur ein, was hier noch fehlt.` : ''; };
 function bruttoErgebnis() {
@@ -1713,7 +1866,7 @@ Object.assign(SEITE, {
   fixkosten() {
     const A = aktive(), D = S.design, [wann, teil] = ZEIT[D.fixzeit] || ZEIT.monat, f = Math.round(summe(A, imJahr) / teil), n = Math.round(W.gehalt.schnitt * 12 / teil), rest = n - f, p = n ? Math.round(f / n * 100) : 0, max = A.length ? imJahr(A[0]) : 1;
     const zeile = (t, w, key, farbe) => `<li>${farbe ? `<i style="--f:${farbe}"></i>` : ''}<span>${t}</span><span class="zahl ${w < 0 ? 'rottext' : ''}">${zaehlt(key, w)}</span></li>`;
-    return `<div class="titel"><h1>Fixkosten</h1><p>Alles, was fest abgeht: Wohnen, Energie, Versicherungen und Verträge. Gerechnet mit deinem Nettogehalt.</p></div>
+    return `<div class="titel"><h1>Fixkosten</h1><p>Alles, was fest abgeht: Wohnung, Energie, Versicherungen und Verträge. Gerechnet mit deinem Nettogehalt.</p></div>
     <section class="karte haupt-zahl">${seg('fixzeit', [['tag', 'Am Tag'], ['monat', 'Im Monat'], ['jahr', 'Im Jahr']])}<div><p class="was"><i></i><span>Fixkosten ${wann}</span></p><strong class="gross zahl" id="gross">${zaehlt('gross', f)}</strong></div>
       ${n ? `<div class="anteil" aria-hidden="true"><i data-g="flexGrow|f-f" style="--f:var(--gold);flex:${Math.max(f, 1)}"></i>${rest > 0 ? `<i data-g="flexGrow|f-r" style="--f:var(--grau);flex:${rest}"></i>` : ''}</div>
       <ul class="posten">${zeile('Nettogehalt', n, 'f-n')}${zeile(`Fixkosten, ${p} %`, f, 'f-f', 'var(--gold)')}${zeile('Bleibt danach', rest, 'f-r', 'var(--grau)')}</ul><p class="leise">Dein Netto ist der Durchschnitt aus deinen Gehältern der letzten 12 Monate. Jahres- und Halbjahresbeiträge sind umgerechnet.</p>` : '<p>Sobald ein Gehalt auf dem Konto erkannt ist, siehst du hier, was danach bleibt.</p>'}</section>
@@ -1751,7 +1904,7 @@ Object.assign(SEITE, {
   rechner() {
     const R = rechnerStand();
     return `<div class="titel"><h1>Eigene Fixkosten</h1><p>Rechne durch, was wäre wenn, zum Beispiel mit einer eigenen Wohnung. Deine echten Zahlen ändern sich dabei nicht, und dein Stand bleibt gespeichert.</p></div>
-    <div class="spalten"><div class="breit"><section class="karte"><label class="feld"><span>Nettogehalt im Monat</span><input id="r-netto" data-r="netto" inputmode="decimal" value="${feldEuro(R.netto)}" autocomplete="off"></label><h2>Kosten im Monat</h2>${S.rechner ? '' : '<p class="leise">Vorausgefüllt mit deinen echten Fixkosten. Wohnen und Energie trägst du selbst ein.</p>'}${R.posten.map((p, i) => `<div class="rposten" data-flip="rp:${h(p.name)}"><input id="r-n${i}" data-r="name" data-i="${i}" value="${h(p.name)}" aria-label="Wofür" autocomplete="off"><input id="r-c${i}" data-r="cent" data-i="${i}" inputmode="decimal" value="${feldEuro(p.cent)}" placeholder="0,00" aria-label="Betrag für ${h(p.name || 'neuen Posten')}" autocomplete="off"><button class="zu" style="margin:0" data-tu="rweg" data-w="${i}" aria-label="${h(p.name || 'Posten')} entfernen"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>`).join('')}<p class="rottext" id="r-fehler" hidden>Bitte nur Beträge wie 650 oder 649,90.</p><div class="chips"><button class="knopf" data-tu="rneu">Posten hinzufügen</button>${nullTaste('rechner')}</div></section></div>
+    <div class="spalten"><div class="breit"><section class="karte"><label class="feld"><span>Nettogehalt im Monat</span><input id="r-netto" data-r="netto" inputmode="decimal" value="${feldEuro(R.netto)}" autocomplete="off"></label><h2>Kosten im Monat</h2>${S.rechner ? '' : '<p class="leise">Vorausgefüllt mit deinen echten Fixkosten. Wohnung und Energie trägst du selbst ein.</p>'}${R.posten.map((p, i) => `<div class="rposten" data-flip="rp:${h(p.name)}"><input id="r-n${i}" data-r="name" data-i="${i}" value="${h(p.name)}" aria-label="Wofür" autocomplete="off"><input id="r-c${i}" data-r="cent" data-i="${i}" inputmode="decimal" value="${feldEuro(p.cent)}" placeholder="0,00" aria-label="Betrag für ${h(p.name || 'neuen Posten')}" autocomplete="off"><button class="zu" style="margin:0" data-tu="rweg" data-w="${i}" aria-label="${h(p.name || 'Posten')} entfernen"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>`).join('')}<p class="rottext" id="r-fehler" hidden>Bitte nur Beträge wie 650 oder 649,90.</p><div class="chips"><button class="knopf" data-tu="rneu">Posten hinzufügen</button>${nullTaste('rechner')}</div></section></div>
     <div class="schmal zuerst"><section class="karte haupt-zahl" id="r-ergebnis">${rechnerErgebnis()}</section><p class="nur-vorlesen" role="status" id="r-sagt"></p></div></div>`;
   },
   einstellungen() {
@@ -1792,15 +1945,18 @@ function probe() { if (!Z.probe.trim()) return 'Schreib oben einen Text rein.'; 
 
 /* ---------- Blätter ---------- */
 const kopf = (titel, unter = '') => `<header><h2 id="blatt-titel">${h(titel)}</h2><button class="zu" data-tu="zu" aria-label="Schließen"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button>${unter}</header>`;
-const wahlKat = (akt, liste = AUSGABEN) => pfade(S, liste).map((k) => `<option value="${h(k)}" ${k === akt ? 'selected' : ''}>${h(katText(k))}</option>`).join('');
+const wahlKat = (akt, liste = AUSGABEN, mit = (L) => pfade(S, L)) => inGruppen(liste, S).map(([g, L]) => `<optgroup label="${g}">${mit(L).map((k) => `<option value="${h(k)}" ${k === akt ? 'selected' : ''}>${h(katText(k))}</option>`).join('')}</optgroup>`).join('');
 const blatt = (html) => { const d = $('#blatt'), M = d.open && merke(d); d.innerHTML = `<div class="blatt">${html}</div>`; if (M) bewege(d, M); else { d.showModal(); d.scrollTop = 0; } };
 function blattBuchung(id, offen) {
   const b = BUCHUNGEN.find((x) => x.id === id), o = ordne(b, S), n = W.anzahl[o.key], v = W.V.find((x) => x.key === o.key); Z.blatt = id; Z.umfang = S.einzeln[id] && !offen ? 'eine' : n > 1 ? Z.umfang : 'alle'; const haupt = offen || o.kat, U = pfade(S, [haupt]).slice(1);
-  const warum = { liste: 'Am Händlernamen erkannt', gemini: `Von Gemini zugeordnet, zu ${o.p} % sicher`, du: 'Von dir festgelegt', offen: 'Noch nicht erkannt' }[o.quelle], liste = b.cent > 0 ? [...EINNAHMEN, NEUTRAL, ...AUSGABEN] : [...AUSGABEN, NEUTRAL];
+  const warum = { liste: 'Am Händlernamen erkannt', gemini: `Von Gemini zugeordnet, zu ${o.p} % sicher`, du: 'Von dir festgelegt', offen: 'Noch nicht erkannt' }[o.quelle], liste = b.cent > 0 ? KATEGORIEN : [...AUSGABEN, NEUTRAL];
+  const genauer = !U.length ? '' : `<fieldset id="genauer"><legend>${h(haupt)} genauer, freiwillig</legend><div class="chips"><button class="chip" data-tu="setze" data-b="${id}" data-w="${haupt}" aria-pressed="${haupt === voll(o)}">Nur ${imAbschnitt(haupt)}</button>${U.map((k) => `<button class="chip" data-tu="setze" data-b="${id}" data-w="${h(k)}" aria-pressed="${k === voll(o)}">${h(teile(k).unter)}</button>`).join('')}</div></fieldset>`;
+  // Die genauere Wahl steht direkt unter ihrem Abschnitt, sonst müsste man am Handy danach suchen
+  const gruppen = Object.entries(geordnet(S)).filter(([g]) => g !== 'Einnahmen' || b.cent > 0).map(([g, L]) => `<fieldset class="gruppe" data-g="${g}"><legend>${g}</legend><div class="chips">${L.map((k) => `<button class="chip" id="hk-${norm(k).trim().replace(/ /g, '-')}" data-tu="${pfade(S, [k])[1] && k !== haupt ? 'hauptkat' : 'setze'}" data-b="${id}" data-w="${k}" aria-label="${k}" aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight" aria-pressed="${k === haupt}">${imAbschnitt(k, g)}</button>`).join('')}</div>${L.includes(haupt) ? genauer : ''}</fieldset>`).join('');
   blatt(kopf(o.name, `<p class="zahl">${eur(b.cent)} am ${datum(b.d)}</p>`) + `<div class="frage"><p class="roh">${h([b.name, b.zweck].filter(Boolean).join(', '))}</p><p class="leise">${warum}</p></div>
   ${n > 1 ? `<fieldset><legend>Änderung gilt für</legend><div class="wahl"><button data-tu="umfang" data-w="alle" aria-pressed="${Z.umfang === 'alle'}">Alle von ${h(o.name)} (${n})</button><button data-tu="umfang" data-w="eine" aria-pressed="${Z.umfang === 'eine'}">Nur diese eine</button></div></fieldset>` : ''}
-  <fieldset><legend>Kategorie</legend><div class="chips">${liste.map((k) => `<button class="chip" id="hk-${norm(k).trim().replace(/ /g, '-')}" data-tu="${pfade(S, [k])[1] && k !== haupt ? 'hauptkat' : 'setze'}" data-b="${id}" data-w="${k}" aria-pressed="${k === haupt}">${k}</button>`).join('')}</div></fieldset>
-  ${haupt === OFFEN ? '' : `<fieldset id="genauer"><legend>Genauer, freiwillig</legend><div class="chips">${U.length ? `<button class="chip" data-tu="setze" data-b="${id}" data-w="${haupt}" aria-pressed="${haupt === voll(o)}">Nur ${haupt}</button>` : ''}${U.map((k) => `<button class="chip" data-tu="setze" data-b="${id}" data-w="${h(k)}" aria-pressed="${k === voll(o)}">${h(teile(k).unter)}</button>`).join('')}<button class="chip" data-tu="unterneu" data-w="${haupt}" data-b="${id}">Eigene anlegen</button></div></fieldset>`}
+  <div class="katkopf"><div><h3>Kategorie</h3><p class="leise">Zum Verschieben gedrückt halten.<span class="nurpc"> Oder Umschalt und Pfeiltaste.</span></p></div><button class="knopf" data-tu="unterneu" data-w="${h(haupt)}" data-b="${id}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>Eigene anlegen</button></div>
+  ${gruppen}
   ${b.cent < 0 && o.kat !== NEUTRAL ? v ? `<button class="knopf" data-tu="vertrag" data-w="${h(o.key)}">Vertrag öffnen (${TAKT[v.proJahr]})</button>` : `<button class="knopf" data-tu="alsvertrag" data-w="${h(o.key)}">Das ist ein Vertrag</button>` : ''}
   ${o.quelle === 'du' && !S.einzeln[id] && !S.regeln[o.key] && eigeneRegel(b) >= 0 ? `<button class="knopf" data-tu="regel" data-w="eigene:${eigeneRegel(b)}">Deine Regel dazu ansehen</button>` : nullTaste('buchung', undefined, id)}`);
 }
@@ -1821,7 +1977,7 @@ function blattRegel(ref = '') {
   blatt(kopf(name || (r ? 'Deine Regel' : 'Eigene Regel'), name ? `<p>${S.lern[name]?.ja ? `Von dir bestätigt am ${datum(S.lern[name].ja)}` : S.lern[name] ? 'Bei der nächsten Buchung fragt die App noch einmal nach' : 'Gilt für alle Buchungen mit diesem Namen'}.</p>` : '') + `<form id="rform" class="blatt" novalidate>${name ? `<input type="hidden" name="wort" value="${h(name)}">` : `<label class="feld"><span>Wenn im Buchungstext steht</span><input name="wort" value="${h(r?.wort || '')}" autocomplete="off" ${r ? '' : 'autofocus'}><span class="fehler" hidden></span></label>`}<label class="feld"><span>Dann ist es</span><select name="kat">${wahlKat(akt, [...AUSGABEN, ...EINNAHMEN, NEUTRAL])}</select></label>${name ? '' : '<p class="leise">Gilt für alte und neue Buchungen. Es zählen nur ganze Wörter.</p>'}<button class="knopf haupt">Speichern</button>${ref ? nullTaste('regel', undefined, ref) : ''}</form>`);
 }
 
-const blattUnter = (kat, id = '') => blatt(kopf('Neue Unterkategorie') + `<form id="uform" class="blatt" novalidate><input type="hidden" name="buchung" value="${h(id)}"><label class="feld"><span>Gehört zu</span><select name="kat">${KATEGORIEN.map((k) => `<option ${k === kat ? 'selected' : ''}>${k}</option>`).join('')}</select></label><label class="feld"><span>Name</span><input name="name" maxlength="24" autocomplete="off" autofocus><span class="fehler" hidden></span></label><button class="knopf haupt">${id ? 'Anlegen und zuordnen' : 'Anlegen'}</button></form>`);
+const blattUnter = (kat, id = '') => blatt(kopf('Eigene anlegen') + `<form id="uform" class="blatt" novalidate><input type="hidden" name="buchung" value="${h(id)}"><label class="feld"><span>Zu welcher Kategorie</span><select name="kat">${wahlKat(kat, KATEGORIEN, (L) => L)}</select></label><label class="feld"><span>Name</span><input name="name" maxlength="24" autocomplete="off"><span class="fehler" hidden></span></label><button class="knopf haupt">Anlegen</button></form>`);
 const blattGeplant = () => blatt(kopf('Ausgabe planen') + `<form id="gform" class="blatt" novalidate><label class="feld"><span>Wofür</span><input name="text" maxlength="60" autocomplete="off" autofocus><span class="fehler" hidden></span></label><div class="zwei"><label class="feld"><span>Betrag in Euro</span><input name="betrag" inputmode="decimal" autocomplete="off"><span class="fehler" hidden></span></label>${tagFeld('Wann', plusMonate(STAND, 1), 'd', `data-min="${plusTage(STAND, 1)}"`)}</div><button class="knopf haupt">Einplanen</button></form>`);
 // Alles außer den vier Hauptseiten, auch wenn es am PC zusätzlich in der Leiste steht
 const weitere = () => { const r = reihe(); return [...new Set(['zakat', ...r])].filter((k) => r.indexOf(k) >= 4); };
@@ -1945,7 +2101,10 @@ const kennung = (a) => a + Date.now().toString(36) + Math.random().toString(36).
 const FORMULAR = {
   uform(f, w) {
     const name = w.name.replace(/[/,]/g, ' ').replace(/\s+/g, ' ').trim(), da = pfade(S, [w.kat]).some((k) => norm(teile(k).unter) === norm(name)), x = fehler(f, 'name', norm(name).trim().length < 2 ? 'Mindestens zwei Buchstaben.' : da ? 'Die gibt es schon.' : ''); if (x) return x.focus();
-    const dazu = (S) => { (S.unter[w.kat] ||= []).push(name); }; if (w.buchung) return setzeKat(w.buchung, w.kat + '/' + name, dazu); zuBlatt(); aendere(`${name} gehört jetzt zu ${w.kat}. Du kannst es bei jeder Buchung wählen.`, dazu);
+    const dazu = (S) => { (S.unter[w.kat] ||= []).push(name); }; const zeigen = w.buchung && (!EINNAHMEN.includes(w.kat) || BUCHUNGEN.find((b) => b.id === w.buchung).cent > 0);
+    // Zurück in die Auswahl, das Neue steht dort bereit. Zugeordnet wird erst, wenn du es antippst
+    if (zeigen) { dazu(S); $('#meldung').classList.add('weg'); neu(); blattBuchung(w.buchung, w.kat); const c = $(`#genauer [data-w="${CSS.escape(w.kat + '/' + name)}"]`); c.focus(); return c.scrollIntoView({ block: 'center' }); }
+    zuBlatt(); aendere(`${name} gehört jetzt zu ${w.kat}. Du kannst es bei jeder Buchung wählen.`, dazu);
   },
   zkform(f, w) {
     const minus = /^\s*[-−]/.test(w.betrag), c = leseEuro(w.betrag.replace(/^\s*[-−]\s*/, '')), x = [fehler(f, 'betrag', c === null ? 'Zum Beispiel 2450,30' : ''), fehler(f, 'd', tagFehler(w.d))].find(Boolean); if (x) return x.focus();
@@ -2029,6 +2188,7 @@ const STANDARD = {
   zfragen: { da: () => Object.keys(S.zakat.antwort).length, was: 'Deine Nein-Antworten werden gelöscht, die App fragt neu. Was du eingetragen hast, bleibt.', gut: 'Die Fragen sind wieder offen.', f: (S) => { S.zakat.antwort = {}; } },
   rechner: { da: () => S.rechner, was: 'Deine eigenen Werte im Rechner werden gelöscht. Er nimmt dann wieder deine echten.', gut: 'Der Rechner nimmt wieder deine echten Werte.', f: (S) => { S.rechner = null; } },
   zuordnung: { da: () => hatZuordnung(S), was: 'Alle deine Regeln, Korrekturen und Antworten zu Kategorien werden zurückgesetzt. Du kannst sie auf der Seite Zuordnung zurückholen.', gut: 'Alle Zuordnungen stehen auf Anfang.', f: zuordnungNeu },
+  ordnung: { da: () => Object.keys(S.ordnung).length, was: 'Die Kategorien stehen danach wieder in der ursprünglichen Reihenfolge. Deine Zuordnungen bleiben.', gut: 'Die Reihenfolge steht auf Standard.', f: (S) => { S.ordnung = {}; } },
   buchung: { da: (id) => { const b = BUCHUNGEN.find((x) => x.id === id); return S.einzeln[id] || S.regeln[ordne(b, S).key]; }, was: (id) => S.einzeln[id] ? 'Deine Änderung an dieser einen Buchung wird gelöscht. Die App ordnet sie wieder selbst zu.' : 'Deine Änderung wird für alle Buchungen mit diesem Namen gelöscht. Die App ordnet sie wieder selbst zu.', gut: 'Die App ordnet wieder selbst zu.', f: (S, id) => { if (S.einzeln[id]) { delete S.einzeln[id]; return; } const k = ordne(BUCHUNGEN.find((x) => x.id === id), S).key; delete S.regeln[k]; delete S.lern[k]; } },
   regel: { da: () => true, was: 'Deine Regel wird gelöscht. Die App ordnet diese Buchungen wieder selbst zu.', gut: 'Regel gelöscht. Die App ordnet wieder selbst zu.', f: (S, w) => { const [art, ...k] = w.split(':'), id = k.join(':'); if (art === 'eigene') S.eigene.splice(+id, 1); else { delete S.regeln[id]; delete S.lern[id]; } } },
   vertrag: { da: (k) => S.vertrag[k] || S.regeln[k], was: 'Name, Betrag, Rhythmus, Frist und Kategorie gelten wieder so, wie die App sie erkennt.', gut: 'Der Vertrag steht wieder auf Standard.', f: (S, k) => { delete S.vertrag[k]; delete S.regeln[k]; delete S.lern[k]; } },
@@ -2050,10 +2210,10 @@ function melde(text, rueck = true) { const m = $('#meldung'); $('p', m).textCont
 const zuBlatt = () => { if ($('#blatt').open) $('#blatt').close(); };
 function fehler(form, name, text) { const f = form.elements[name], e = f.closest('.feld').querySelector('.fehler'); e.textContent = text; e.hidden = !text; f.setAttribute('aria-invalid', !!text); return text ? f : null; }
 // Eine Kategorie festlegen. Beim ersten Mal merkt sich die App den Namen und fragt bei der nächsten Buchung einmal nach.
-function setzeKat(id, kat, vorher) {
+function setzeKat(id, kat) {
   const b = BUCHUNGEN.find((x) => x.id === id), o = ordne(b, S), alle = !erkenne(b).namenlos && (!$('#blatt').open || Z.umfang === 'alle'); zuBlatt();
   aendere(alle ? `${o.name} ist jetzt ${katText(kat)}. Gilt für ${zahl(W.anzahl[o.key], 'Buchung', 'Buchungen')} und alle künftigen.` : `Diese eine Buchung ist jetzt ${katText(kat)}.`, (S) => {
-    vorher?.(S); if (!alle) { S.einzeln[b.id] = kat; return; }
+    if (!alle) { S.einzeln[b.id] = kat; return; }
     const L = BUCHUNGEN.filter((x) => ordne(x, S).key === o.key); S.regeln[o.key] = kat; delete S.einzeln[b.id];
     if (L.length < 3) S.lern[o.key] = { d: L.reduce((d, x) => x.d > d ? x.d : d, b.d) }; else delete S.lern[o.key];
   });
@@ -2089,7 +2249,7 @@ const TU = {
   zpweg(e) { const id = e.dataset.w; zuBlatt(); aendere('Gelöscht.', (S) => { const p = S.zakat.posten.find((x) => x.id === id); S.zakat.posten = S.zakat.posten.filter((x) => x !== p); if (!S.zakat.posten.some((x) => x.art === p.art)) S.zakat.antwort[p.art] = 'nein'; }); },
   zgweg(e) { zuBlatt(); aendere('Zahlung gelöscht.', (S) => { S.zakat.gezahlt = S.zakat.gezahlt.filter((x) => x.id !== e.dataset.w); }); },
   zalt(e) { const id = e.dataset.w, an = !S.zakat.alt.includes(id); zuBlatt(); aendere(an ? 'Zählt für ein früheres Jahr.' : 'Zählt wieder für dieses Jahr.', (S) => { S.zakat.alt = an ? [...S.zakat.alt, id] : S.zakat.alt.filter((x) => x !== id); }); },
-  unterneu: (e) => blattUnter(e.dataset.w, e.dataset.b),
+  unterneu(e) { blattUnter(e.dataset.w, e.dataset.b); $('#uform select').focus(); },
   unterweg(e) { const { k, w } = e.dataset, alt = k + '/' + w; aendere(`Unterkategorie ${w} gelöscht. Ihre Buchungen zählen jetzt nur zu ${k}.`, (S) => { S.unter[k] = S.unter[k].filter((u) => u !== w); for (const o of [S.regeln, S.einzeln]) Object.keys(o).forEach((x) => { if (o[x] === alt) o[x] = k; }); [...S.eigene, ...S.manuell].forEach((r) => { if (r.kat === alt) r.kat = k; }); }); },
   alsvertrag(e) { const k = e.dataset.w; zuBlatt(); aendere(() => `${W.V.find((v) => v.key === k).name} zählt jetzt als Vertrag, auch bei künftigen Abbuchungen.`, (S) => { S.vertrag[k] = { ...S.vertrag[k], ja: true, nein: false }; }); },
   keinvertrag(e) { const k = e.dataset.w, v = W.V.find((x) => x.key === k); zuBlatt(); aendere(v.anzahl ? `${v.name} ist kein Vertrag mehr.` : `${v.name} ist gelöscht.`, (S) => { S.manuell = S.manuell.filter((m) => m.key !== k); if (v.anzahl) S.vertrag[k] = { nein: true }; else delete S.vertrag[k]; }); },
